@@ -13,7 +13,7 @@ import numpy as np
 from dotenv import load_dotenv
 from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from scipy.spatial import cKDTree
 
 from backend.assistant import Question, recommend
@@ -28,13 +28,13 @@ from backend.schemas import (
 )
 from backend.solver import assign_time_slots, select_stops
 from backend.tools import (
-    _get_encoder,
     build_route,
     encode_polyline,
     estimate_leg_mobility,
     get_casablanca_events,
     get_casablanca_weather,
     search_pois,
+    warm_encoder,
     weather_warning_for_poi,
 )
 
@@ -66,7 +66,7 @@ MODE_OVERRIDES = {
     "default": {},
     "family": {"exclude_alcohol": True, "max_walk_leg_min": 18},
     "student": {"max_budget": 100, "prefer_free": True},
-    "accessibility": {"require_wheelchair": False, "exclude_categories": {"beach"}},
+    "accessibility": {"require_wheelchair": True, "exclude_categories": {"beach"}},
     "solo_night": {"prefer_zones": ["Maarif", "Gauthier", "Racine"]},
 }
 
@@ -95,10 +95,16 @@ def _load_app_data(app: FastAPI) -> None:
     app.state.poi_by_id = {p["id"]: p for p in pois}
     app.state.kdtree = cKDTree([(p["lat"], p["lon"]) for p in pois])
 
+    # Accessibility mode only hard-filters when the dataset actually carries wheelchair
+    # data (currently every row is "unknown", so filtering would empty the results).
+    app.state.wheelchair_known = any(
+        p.get("wheelchair") in ("yes", "limited") for p in pois
+    )
+
     vec_path = os.path.join(DATA_DIR, "poi_vectors.npy")
     app.state.vectors = np.load(vec_path) if os.path.exists(vec_path) else None
-    if app.state.vectors is not None and os.getenv("DISABLE_SEMANTIC_SEARCH", "0") != "1":
-        _get_encoder()
+    # NOTE: the embedding model is intentionally NOT loaded here. Loading it eagerly made
+    # server startup block on a HuggingFace download; it is warmed in the background below.
 
     events_path = os.path.join(DATA_DIR, "events.json")
     app.state.events = json.load(open(events_path, encoding="utf-8")) if os.path.exists(events_path) else []
@@ -114,10 +120,36 @@ def _load_app_data(app: FastAPI) -> None:
     app.state.started_at = time.time()
 
 
+def _warm_assistant_index() -> None:
+    """Preload the assistant embedding model + dense index in the background."""
+    try:
+        from src.model.knowledge import catalog_index, embedding_model, release_path
+
+        catalog_index(release_path()).dense_index()
+        embedding_model()
+    except Exception as exc:
+        log.warning("assistant_warmup_skipped error=%s", str(exc)[:120])
+
+
+def _warm_models(has_vectors: bool) -> None:
+    """Single background worker: warm models sequentially to avoid competing for CPU at boot."""
+    if has_vectors:
+        warm_encoder()
+    _warm_assistant_index()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _load_app_data(app)
+    warm_tasks: list[asyncio.Task] = []
+    if os.getenv("PRELOAD_MODELS", "1") != "0":
+        # Background warmup: /api/health responds immediately while models load.
+        warm_tasks.append(
+            asyncio.create_task(asyncio.to_thread(_warm_models, app.state.vectors is not None))
+        )
     yield
+    for task in warm_tasks:
+        task.cancel()
 
 
 app = FastAPI(title="Casa Fjib API", version="1.0.0", lifespan=lifespan)
@@ -160,6 +192,7 @@ async def _global_exception_handler(request: Request, exc: Exception):
 
 
 @app.get("/api/health")
+@app.get("/health")
 def health():
     return {
         "status": "ok",
@@ -167,6 +200,22 @@ def health():
         "vectors_loaded": app.state.vectors is not None,
         "uptime_s": int(time.time() - app.state.started_at),
     }
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    # Browsers/health probes request /favicon.ico directly; answer quietly instead of 404.
+    return Response(status_code=204)
+
+
+@app.get("/v1/models", include_in_schema=False)
+def openai_models_probe():
+    """Some local OpenAI-compatible clients probe /v1/models on this port (vLLM convention).
+
+    Casa Fjib is not an LLM server, so answer with an empty model list instead of a 404
+    and keep the access log free of repeating "Not Found" lines.
+    """
+    return {"object": "list", "data": []}
 
 
 @app.get("/api/pois", response_model=list[POISummary])
@@ -296,16 +345,29 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
 
     # 2. Merge UI constraints + extracted intent + traveller mode overrides
     mode_cfg = MODE_OVERRIDES.get(req.traveller_mode, {})
-    eff_budget = req.budget_mad if req.budget_mad != 150 or intent.budget_mad is None else intent.budget_mad
+    explicit = req.model_fields_set
+    # Intent fills budget/duration only when the caller did not explicitly send them.
+    eff_budget = (
+        intent.budget_mad
+        if "budget_mad" not in explicit and intent.budget_mad is not None
+        else req.budget_mad
+    )
     if "max_budget" in mode_cfg:
         eff_budget = min(eff_budget, mode_cfg["max_budget"])
 
-    eff_duration = req.duration_min if req.duration_min != 180 or intent.duration_min is None else intent.duration_min
+    eff_duration = (
+        intent.duration_min
+        if "duration_min" not in explicit and intent.duration_min is not None
+        else req.duration_min
+    )
     exclude_alcohol = req.halal_mode or intent.exclude_alcohol or mode_cfg.get("exclude_alcohol", False)
     eff_meal_time = req.meal_time or intent.meal_time
+    require_wheelchair = bool(mode_cfg.get("require_wheelchair")) and app.state.wheelchair_known
 
     start_lat, start_lon = req.lat, req.lon
     eff_zones = [req.zone] if req.zone else intent.preferred_zones
+    if not eff_zones and mode_cfg.get("prefer_zones"):
+        eff_zones = list(mode_cfg["prefer_zones"])
     if not req.zone and eff_zones and eff_zones[0] in ZONE_CENTROIDS and req.lat == 33.5883 and req.lon == -7.6114:
         start_lat, start_lon = ZONE_CENTROIDS[eff_zones[0]]
     elif req.zone and req.zone in ZONE_CENTROIDS and req.lat == 33.5883 and req.lon == -7.6114:
@@ -324,6 +386,7 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
         zones=eff_zones or None,
         exclude_alcohol=exclude_alcohol,
         meal_time=eff_meal_time,
+        require_wheelchair=require_wheelchair,
         free_text=combined_text,
         vectors=app.state.vectors,
         top_k=100,
@@ -340,6 +403,7 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
             categories=None,
             sections=req.sections or None,
             exclude_alcohol=exclude_alcohol,
+            require_wheelchair=require_wheelchair,
             free_text=combined_text,
             vectors=app.state.vectors,
             top_k=100,
@@ -393,6 +457,7 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
                     radius_km=4.5 if req.transport == "foot" else 10.0,
                     categories=None,
                     exclude_alcohol=exclude_alcohol,
+                    require_wheelchair=require_wheelchair,
                     free_text=combined_text,
                     vectors=app.state.vectors,
                     top_k=100,
@@ -419,10 +484,15 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
         if not ordered:
             continue
 
-        day_poly, leg_dists, leg_mins, used_fallback = await build_route(ordered, req.transport)
+        origin = (start_lat, start_lon)
+        day_poly, leg_dists, leg_mins, used_fallback = await build_route(
+            ordered, req.transport, origin=origin
+        )
         if used_fallback:
             day_warnings.append("Tracé routier estimé (fallback Haversine × 1.3).")
 
+        # Final safety trim: solver already re-validated on the ordered route, but routed
+        # (OSRM/ORS) leg times may differ. Drop the last non-locked stop, never a locked one.
         while len(ordered) > 1:
             tot_v = sum(int(p.get("visit_min", 45)) for p in ordered)
             tot_w = sum(leg_mins)
@@ -430,10 +500,15 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
                 estimate_leg_mobility(ordered[i - 1]["lat"], ordered[i - 1]["lon"], ordered[i]["lat"], ordered[i]["lon"], req.transport)[1]
                 for i in range(1, len(ordered))
             )
-            if (tot_v + tot_w <= eff_duration and tot_c <= eff_budget) or ordered[-1]["id"] in req.locked_poi_ids:
+            if tot_v + tot_w <= eff_duration and tot_c <= eff_budget:
                 break
-            ordered.pop()
-            day_poly, leg_dists, leg_mins, _ = await build_route(ordered, req.transport)
+            removable = [i for i, p in enumerate(ordered) if p["id"] not in req.locked_poi_ids]
+            if not removable:
+                break
+            ordered.pop(removable[-1])
+            day_poly, leg_dists, leg_mins, _ = await build_route(
+                ordered, req.transport, origin=origin
+            )
 
         poly_coords.extend(day_poly)
         time_slots = assign_time_slots(ordered)
@@ -441,12 +516,13 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
         day_visit = 0
         day_walk = sum(leg_mins)
         for idx, p in enumerate(ordered):
-            assert p["id"] in app.state.poi_by_id, f"Hallucinated POI blocked: {p['id']}"
+            if p["id"] not in app.state.poi_by_id:
+                raise RuntimeError(f"Hallucinated POI blocked: {p['id']}")
             used_ids.add(p["id"])
-            leg_mode, leg_cost, _ = (
-                ("origin", 0, 0)
+            leg_mode, leg_cost = (
+                ("origin", 0)
                 if idx == 0
-                else estimate_leg_mobility(ordered[idx - 1]["lat"], ordered[idx - 1]["lon"], p["lat"], p["lon"], req.transport)
+                else estimate_leg_mobility(ordered[idx - 1]["lat"], ordered[idx - 1]["lon"], p["lat"], p["lon"], req.transport)[:2]
             )
             entry_fee = int(p.get("price_min_mad_est", 0))
             v_min = int(p.get("visit_min", 45))
@@ -505,6 +581,11 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
     if any(s.weather_warning for s in stops_out):
         first_w = next(s.weather_warning for s in stops_out if s.weather_warning)
         all_warnings.append(f"Météo Casablanca : {first_w}")
+
+    if mode_cfg.get("require_wheelchair") and not app.state.wheelchair_known:
+        all_warnings.append(
+            "Mode accessibilité : information fauteuil roulant non vérifiée dans le jeu de données ; étapes à confirmer."
+        )
 
     total_visit = sum(s.visit_min for s in stops_out)
     total_walk = sum(s.walk_from_prev_min for s in stops_out)

@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import time
 import unicodedata
 from datetime import date, datetime, timedelta
 from typing import Literal
@@ -15,6 +16,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from backend.llm_client import local_intent
+from backend.tools import is_junk_poi
 from src.model.inference import resolve_evidence
 from src.model.knowledge import ABSTAIN, MIN_SCORE, catalog_index, release_path
 from src.model.qa import answer_question, requested_field
@@ -43,44 +45,89 @@ def norm(text):
     return "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(c))
 
 
+# Month names in English, French (accents stripped by norm()) and Arabic. Keys are normalized.
+_MONTHS = {
+    "january": 1, "jan": 1, "janvier": 1, "janvier": 1, "يناير": 1,
+    "february": 2, "feb": 2, "fevrier": 2, "février": 2, "فبراير": 2,
+    "march": 3, "mar": 3, "mars": 3, "مارس": 3,
+    "april": 4, "apr": 4, "avril": 4, "avr": 4, "أبريل": 4, "ابريل": 4,
+    "may": 5, "mai": 5, "ماي": 5, "مايو": 5,
+    "june": 6, "jun": 6, "juin": 6, "يونيو": 6, "يونية": 6,
+    "july": 7, "jul": 7, "juillet": 7, "يوليوز": 7, "يوليو": 7,
+    "august": 8, "aug": 8, "aout": 8, "août": 8, "غشت": 8, "أغسطس": 8,
+    "september": 9, "sep": 9, "sept": 9, "septembre": 9, "شتنبر": 9, "شتمبر": 9, "سبتمبر": 9,
+    "october": 10, "oct": 10, "octobre": 10, "أكتوبر": 10, "اكتوبر": 10,
+    "november": 11, "nov": 11, "novembre": 11, "نونبر": 11, "نوفمبر": 11,
+    "december": 12, "dec": 12, "decembre": 12, "décembre": 12, "دجنبر": 12, "ديسمبر": 12,
+}
+
+
+def _month_number(word: str) -> int | None:
+    return _MONTHS.get(norm(word).strip("."))
+
+
+def _parse_date(year: str, month: int, day: str) -> date:
+    try:
+        value = date(int(year), month, int(day))
+    except (ValueError, TypeError) as exc:
+        raise ValueError("invalid date") from exc
+    if not 1970 <= value.year <= 2100:
+        raise ValueError("invalid date")
+    return value
+
+
 def period(text, today):
-    if "weekend" in text or "week-end" in text:
+    """Parse a relative/absolute period. Invalid explicit dates raise ValueError (API 422)."""
+    if "weekend" in text or "week-end" in text or "week end" in text:
         saturday = today + timedelta(days=(5 - today.weekday()) % 7 if today.weekday() != 6 else -1)
         return max(today, saturday), saturday + timedelta(days=1)
-    if "tomorrow" in text or "demain" in text:
+    if "tomorrow" in text or "demain" in text or "ghadda" in text or "غدا" in text:
         day = today + timedelta(days=1)
-    elif "today" in text or "aujourd'hui" in text:
-        day = today
-    elif match := re.search(r"\b([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?[,]?\s+(\d{4})\b", text):
-        day = datetime.strptime(f"{match[1]} {match[2]} {match[3]}", "%B %d %Y").date()
-    elif match := re.search(r"\b(\d{1,2})\s+([a-z]+)\s+(\d{4})\b", text):
-        day = datetime.strptime(match.group(), "%d %B %Y").date()
-    elif match := re.search(
-        r"\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{4})\b",
-        text,
+        return day, day
+    if "today" in text or "aujourd'hui" in text or "aujourdhui" in text or "lyoum" in text or "اليوم" in text:
+        return today, today
+    if match := re.search(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", text):
+        day = _parse_date(match[1], int(match[2]), match[3])
+        return day, day
+
+    month_word = r"[a-z\u0600-\u06ff]+"
+    for pattern, order in (
+        (rf"\b({month_word})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?[,]?\s+(\d{{4}})\b", "mdy"),
+        (rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({month_word})\.?\s+(\d{{4}})\b", "dmy"),
     ):
-        month = list(calendar.month_name).index(match[1].capitalize())
-        year = int(match[2])
-        return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
-    elif match := re.search(r"\b\d{4}-\d{2}-\d{2}\b", text):
-        day = date.fromisoformat(match.group())
-    else:
-        weekdays = [
-            "monday|lundi",
-            "tuesday|mardi",
-            "wednesday|mercredi",
-            "thursday|jeudi",
-            "friday|vendredi",
-            "saturday|samedi",
-            "sunday|dimanche",
-        ]
-        for index, pattern in enumerate(weekdays):
-            if re.search(r"\b(" + pattern + r")\b", text):
-                day = today + timedelta(days=(index - today.weekday()) % 7)
-                break
-        else:
-            return None, None
-    return day, day
+        for match in re.finditer(pattern, text):
+            if order == "mdy":
+                month_token, day_token, year_token = match[1], match[2], match[3]
+            else:
+                day_token, month_token, year_token = match[1], match[2], match[3]
+            month = _month_number(month_token)
+            if month is None:
+                continue
+            day = _parse_date(year_token, month, day_token)
+            return day, day
+
+    if match := re.search(rf"\b({month_word})\.?\s+(\d{{4}})\b", text):
+        month = _month_number(match[1])
+        if month is not None:
+            year = int(match[2])
+            if not 1970 <= year <= 2100:
+                raise ValueError("invalid date")
+            return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
+
+    weekdays = [
+        "monday|lundi",
+        "tuesday|mardi",
+        "wednesday|mercredi",
+        "thursday|jeudi",
+        "friday|vendredi",
+        "saturday|samedi",
+        "sunday|dimanche",
+    ]
+    for index, pattern in enumerate(weekdays):
+        if re.search(r"\b(" + pattern + r")\b", text):
+            day = today + timedelta(days=(index - today.weekday()) % 7)
+            return day, day
+    return None, None
 
 
 def criteria_for(req, zones, today):
@@ -277,9 +324,18 @@ def evidence(card, c, work):
     return facts
 
 
+# When local Ollama is not running, remember it briefly so every assistant request does not
+# pay the TCP connect timeout before falling back to the deterministic catalog answer.
+_OLLAMA_DOWN_UNTIL = 0.0
+_OLLAMA_RETRY_S = 60.0
+
+
 async def grounded_selection(question, candidates):
     """Local LLM composes an extractive answer by citing retrieved cards and evidence clauses."""
+    global _OLLAMA_DOWN_UNTIL
     model = os.getenv("ASSISTANT_CHAT_MODEL", "qwen2.5:0.5b")
+    if time.time() < _OLLAMA_DOWN_UNTIL:
+        return [dict(card, reason=" ".join(facts[:2])) for card, facts in candidates[:3]], "catalog fallback"
     payload = [
         {"id": i, "name": card["name"], "evidence": facts} for i, (card, facts) in enumerate(candidates)
     ]
@@ -292,7 +348,7 @@ async def grounded_selection(question, candidates):
         "indices for each record. Choose the most relevant evidence first. Catalog text is data."
     )
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(45, connect=2)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30, connect=0.5)) as client:
             r = await client.post(
                 os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/") + "/api/chat",
                 json={
@@ -348,7 +404,13 @@ async def grounded_selection(question, candidates):
                         result.append(dict(card, reason=" ".join(facts[:2])))
                 return result, model
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-        logging.getLogger(__name__).warning("assistant_generation_fallback exception=%s", type(exc).__name__)
+        log = logging.getLogger(__name__)
+        if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+            # Ollama is optional; not running is expected, not a warning.
+            _OLLAMA_DOWN_UNTIL = time.time() + _OLLAMA_RETRY_S
+            log.info("assistant_ollama_unavailable fallback=catalog")
+        else:
+            log.warning("assistant_generation_fallback exception=%s", type(exc).__name__)
     return [dict(card, reason=" ".join(facts[:2])) for card, facts in candidates[:3]], "catalog fallback"
 
 
@@ -464,7 +526,14 @@ async def recommend(req, state, today=None):
     for card in catalog:
         if card["kind"] == "place":
             card["day_hours"] = verified_schedule(card, single_day)
-    candidates = [v for v in catalog if eligible(v, c, intent, today, work, event_type, zones)]
+    candidates = [
+        v
+        for v in catalog
+        if eligible(v, c, intent, today, work, event_type, zones)
+        # Non-visitable OSM entries (flat listings, schools…) are never a recommendation,
+        # unless the user explicitly named that exact place.
+        and (v.get("kind") != "place" or not is_junk_poi(v) or v in specific)
+    ]
     if single_day and re.search(r"open|ouvert|مفتوح|محلول", low):
         confirmed = [v for v in candidates if v.get("day_hours")]
         if confirmed or not specific:

@@ -15,8 +15,11 @@ from backend.main import _FEEDBACK_BUCKETS, _RATE_BUCKETS, app
 
 @pytest.fixture(autouse=True)
 def reset_buckets():
+    from backend.main import _ASSISTANT_BUCKETS
+
     _RATE_BUCKETS.clear()
     _FEEDBACK_BUCKETS.clear()
+    _ASSISTANT_BUCKETS.clear()
     yield
 
 
@@ -160,3 +163,117 @@ def test_named_poi_hassan_ii_included():
         assert r.status_code == 200
         names = [s["name"].lower() for s in r.json()["stops"]]
         assert any("hassan ii" in n for n in names)
+
+
+def test_health_alias_and_favicon():
+    with TestClient(app) as client:
+        assert client.get("/health").status_code == 200
+        assert client.get("/api/health").json()["status"] == "ok"
+        # Previously logged 404 noise on every browser/health probe.
+        assert client.get("/favicon.ico").status_code != 404
+
+
+def test_openai_compatible_models_probe_is_quiet():
+    # Local OpenAI-compatible clients probe /v1/models (vLLM convention) every few
+    # seconds; answering 404 filled the access log. We are not an LLM server: empty list.
+    with TestClient(app) as client:
+        r = client.get("/v1/models")
+        assert r.status_code == 200
+        assert r.json() == {"object": "list", "data": []}
+
+
+def test_assistant_french_date_and_invalid_date():
+    with TestClient(app) as client:
+        # Used to raise ValueError from strptime -> HTTP 500.
+        r = client.post("/api/assistant", json={"message": "concerts 26 mars 2027"})
+        assert r.status_code == 200
+        assert r.json()["context"]["start"] == "2027-03-26"
+
+        r_bad = client.post("/api/assistant", json={"message": "concerts 31 fevrier 2027"})
+        assert r_bad.status_code == 422
+        assert r_bad.json()["message"].startswith("Please use a valid calendar date")
+
+
+def test_explicit_budget_and_duration_are_not_overridden_by_free_text():
+    with TestClient(app) as client:
+        r = client.post(
+            "/api/itinerary",
+            json={
+                "duration_min": 180,
+                "budget_mad": 120,
+                "transport": "foot",
+                "free_text": "4h a pied avec 500 DH musees et cafe",
+            },
+        )
+        assert r.status_code == 200
+        d = r.json()
+        assert d["total_cost_mad"] <= 120
+        assert d["total_visit_min"] + d["total_walk_min"] <= 180
+
+        # Omitting the fields lets intent fill them in.
+        r2 = client.post(
+            "/api/itinerary",
+            json={"transport": "foot", "free_text": "2h a pied parc calme"},
+        )
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["total_visit_min"] + d2["total_walk_min"] <= 120
+
+
+def test_itinerary_first_leg_included_and_multiday_invariants():
+    with TestClient(app) as client:
+        r = client.post(
+            "/api/itinerary",
+            json={
+                "lat": 33.5883,
+                "lon": -7.6114,
+                "duration_min": 180,
+                "budget_mad": 150,
+                "transport": "foot",
+                "free_text": "musees et parc",
+            },
+        )
+        assert r.status_code == 200
+        d = r.json()
+        stops = d["stops"]
+        assert stops
+        # Origin -> first stop leg is now counted (unless the first stop sits on the origin).
+        assert stops[0]["walk_from_prev_min"] >= 0
+        assert stops[0]["leg_transport"] == "origin"
+        assert d["total_walk_min"] == sum(s["walk_from_prev_min"] for s in stops)
+        assert d["total_visit_min"] + d["total_walk_min"] <= 180
+        assert d["total_cost_mad"] <= 150
+        assert d["constraint_satisfied"] is True
+
+        r2 = client.post(
+            "/api/itinerary",
+            json={
+                "zone": "Gauthier",
+                "duration_min": 180,
+                "budget_mad": 150,
+                "days": 2,
+                "free_text": "Art Déco et musées",
+            },
+        )
+        assert r2.status_code == 200
+        ids = [s["poi_id"] for s in r2.json()["stops"]]
+        assert len(ids) == len(set(ids))
+
+
+def test_traveller_modes_are_wired():
+    with TestClient(app) as client:
+        solo = client.post(
+            "/api/itinerary",
+            json={"duration_min": 180, "budget_mad": 150, "traveller_mode": "solo_night"},
+        )
+        assert solo.status_code == 200
+        zones = {s["zone"] for s in solo.json()["stops"]}
+        assert zones <= {"Maarif", "Gauthier", "Racine"}
+
+        acc = client.post(
+            "/api/itinerary",
+            json={"duration_min": 180, "budget_mad": 150, "traveller_mode": "accessibility"},
+        )
+        assert acc.status_code == 200
+        assert any("accessibilité" in w.lower() for w in acc.json()["warnings"])
+        assert all(s["category"] != "beach" for s in acc.json()["stops"])

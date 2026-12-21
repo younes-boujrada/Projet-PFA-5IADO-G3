@@ -5,7 +5,7 @@ from adhan import adhan
 from adhan.methods import ASR_STANDARD, MUSLIM_WORLD_LEAGUE
 from hijridate import Gregorian
 
-from backend.tools import estimate_leg_mobility, haversine_m, lexical_match_score
+from backend.tools import estimate_leg_mobility, haversine_m, is_junk_poi, lexical_match_score, venue_quality
 
 CASABLANCA_COORDS = (33.5731, -7.5898)
 _ADHAN_PARAMS = {**MUSLIM_WORLD_LEAGUE, **ASR_STANDARD}
@@ -132,7 +132,9 @@ def select_stops(
 
         visit_min = int(poi.get("visit_min", 45))
         entry_fee = int(poi.get("price_min_mad_est", 0))
-        add_time = visit_min + (leg_min if selected else min(leg_min, 15))
+        # Count the leg from the previous point (origin for the first stop) in full so the
+        # solver's accounting matches build_route / total_walk_min. The origin leg is free.
+        add_time = visit_min + leg_min
         add_cost = entry_fee + (leg_cost if selected else 0)
 
         if not force and (used_time + add_time > duration_min or used_budget + add_cost > budget_mad):
@@ -156,6 +158,8 @@ def select_stops(
     for p in candidates:
         if p["id"] in seen_ids:
             continue
+        if is_junk_poi(p):
+            continue
         fee = int(p.get("price_min_mad_est", 0))
         if prefer_free and fee > 30:
             continue
@@ -168,7 +172,8 @@ def select_stops(
         pop = float(p.get("popularity_score", 0.5))
         dist_km = haversine_m(start_lat, start_lon, p["lat"], p["lon"]) / 1000.0
         lex_boost = 1.0 + 3.0 * lexical_match_score(p["name"], free_text)
-        utility = (cat_w * (0.6 + pop) * lex_boost) / ((fee / 50.0) + 1.0 + (dist_km / 4.0))
+        quality_boost = 0.6 + 0.8 * venue_quality(p)
+        utility = (cat_w * (0.6 + pop) * lex_boost * quality_boost) / ((fee / 50.0) + 1.0 + (dist_km / 4.0))
         scored.append((utility, p))
 
     scored.sort(key=lambda x: x[0], reverse=True)
@@ -208,6 +213,49 @@ def select_stops(
                 return 1
             return 0
         ordered.sort(key=_late_priority)
+
+    # 4c. Re-validate on the FINAL order: packing happened in utility order, but reordering
+    # changes walking/tram/taxi legs. Drop the lowest-utility non-locked stop until feasible.
+    def _ordered_totals(items: list[dict]) -> tuple[int, int, int]:
+        total_t = 0
+        total_c = 0
+        max_leg = 0
+        for i, p in enumerate(items):
+            total_t += int(p.get("visit_min", 45))
+            total_c += int(p.get("price_min_mad_est", 0))
+            prev_lat, prev_lon = (
+                (start_lat, start_lon) if i == 0 else (items[i - 1]["lat"], items[i - 1]["lon"])
+            )
+            _, leg_cost, leg_min = estimate_leg_mobility(
+                prev_lat, prev_lon, p["lat"], p["lon"], transport
+            )
+            total_t += leg_min
+            if i > 0:
+                total_c += leg_cost
+                max_leg = max(max_leg, leg_min)
+        return total_t, total_c, max_leg
+
+    utility_by_id = {p["id"]: u for u, p in scored}
+    while len(ordered) > 1:
+        total_t, total_c, max_leg = _ordered_totals(ordered)
+        over_walk = max_walk_leg_min is not None and max_leg > max_walk_leg_min
+        if total_t <= duration_min and total_c <= budget_mad and not over_walk:
+            break
+        removable = [
+            (i, utility_by_id.get(p["id"], 0.0))
+            for i, p in enumerate(ordered)
+            if p["id"] not in locked_id_set
+        ]
+        if not removable:
+            break
+        drop_idx = min(removable, key=lambda item: item[1])[0]
+        ordered.pop(drop_idx)
+
+    final_t, final_c, _ = _ordered_totals(ordered)
+    if final_t > duration_min or final_c > budget_mad:
+        warnings.append(
+            "Étapes verrouillées : durée ou budget dépassé (contraintes non respectées)."
+        )
 
     # 5. Honest data & Morocco-aware warnings
     if adverse:

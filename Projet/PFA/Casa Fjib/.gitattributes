@@ -1,0 +1,19 @@
+# Normalise source text to LF in the repository; keep the working tree native.
+* text=auto
+
+# Release artifacts are hashed byte-for-byte by src/model/knowledge.py
+# (manifest.json stores SHA-256 over CRLF bytes). Never convert them and
+# never text-diff them.
+data/processed/** binary
+
+# Binaries
+*.npy binary
+*.mp4 binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.pdf binary
+*.xlsx binary
+*.safetensors binary
+*.zip binary
