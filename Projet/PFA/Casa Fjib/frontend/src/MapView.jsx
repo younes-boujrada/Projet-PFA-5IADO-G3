@@ -74,6 +74,8 @@ export default function MapView({ origin=center, onOriginPick, selected, onPlace
     })
       .bindPopup('Point de départ (cliquez sur la carte pour déplacer)')
       .addTo(mapRef.current);
+    // Follow the start point (e.g. after geolocation) so it is not off-screen.
+    mapRef.current.setView([origin.lat, origin.lon], Math.max(mapRef.current.getZoom(), 14));
   }, [origin]);
 
   useEffect(() => {

@@ -30,6 +30,18 @@ const ZONE_CENTROIDS = {
   'Casa Port/Centre': { lat: 33.5985, lon: -7.6120 },
 };
 const ZONES = Object.keys(ZONE_CENTROIDS);
+// Fallback start point + radius used to reject a geolocation far outside Casablanca
+// (an origin 50 km away would otherwise return an empty itinerary).
+const CASA_CENTER = { lat: 33.5731, lon: -7.5898 };
+const CASA_RADIUS_KM = 60;
+
+function distanceKm(a, b) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLon = rad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
 
 const SECTIONS = [
   { id: '', label: 'Tous' },
@@ -92,6 +104,7 @@ export default function App() {
   const openPlanner = (filter = {}) => {
     if (filter.place) choosePlace(filter.place);
     else clearSelection();
+    setPlanNotice(null);
     setSearch('');
     setDiscovery(filter);
     setActiveSection(filter.section || '');
@@ -110,8 +123,15 @@ export default function App() {
   const [eventsData, setEventsData] = useState(null);
 
   const [origin, setOrigin] = useState({ lat: 33.5883, lon: -7.6114 });
+  // geolocation: idle -> locating -> granted | denied | unavailable | outside
+  const [geoStatus, setGeoStatus] = useState('idle');
+  const [planNotice, setPlanNotice] = useState(null);
   const [durationMin, setDurationMin] = useState(180);
   const [budgetMad, setBudgetMad] = useState(150);
+  // Only send duration/budget when the user actually chose a value, so free-text
+  // intent ("3h", "200 DH") can fill them on the server otherwise.
+  const [durationTouched, setDurationTouched] = useState(false);
+  const [budgetTouched, setBudgetTouched] = useState(false);
   const [transport, setTransport] = useState('foot');
   const [language, setLanguage] = useState('fr');
   const [travellerMode, setTravellerMode] = useState('default');
@@ -212,30 +232,97 @@ export default function App() {
     rec.start();
   };
 
+  // Ask the browser for the user's current position. Always resolves (never rejects) with
+  // { point, status }: point is a Casablanca coordinate, or null when denied/unavailable/outside.
+  const requestLocation = () => new Promise((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGeoStatus('unavailable');
+      resolve({ point: null, status: 'unavailable' });
+      return;
+    }
+    setGeoStatus('locating');
+    let settled = false;
+    const finish = (point, status) => {
+      if (settled) return;
+      settled = true;
+      resolve({ point, status });
+    };
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const point = { lat: Number(pos.coords.latitude.toFixed(6)), lon: Number(pos.coords.longitude.toFixed(6)) };
+        if (distanceKm(point, CASA_CENTER) > CASA_RADIUS_KM) {
+          setGeoStatus('outside');
+          finish(null, 'outside');
+          return;
+        }
+        setOrigin(point);
+        setGeoStatus('granted');
+        finish(point, 'granted');
+      },
+      (err) => {
+        const status = err?.code === 1 ? 'denied' : 'unavailable';
+        setGeoStatus(status);
+        finish(null, status);
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+    );
+    // Some browsers never fire a callback if the permission prompt is ignored.
+    window.setTimeout(() => {
+      if (settled) return;
+      setGeoStatus((s) => (s === 'locating' ? 'unavailable' : s));
+      finish(null, 'unavailable');
+    }, 9000);
+  });
+
+  const GEO_MESSAGES = {
+    denied: 'Localisation refusée par le navigateur. Choisissez un quartier ou cliquez sur la carte pour placer votre point de départ.',
+    unavailable: 'Position indisponible. Choisissez un quartier ou cliquez sur la carte pour placer votre point de départ.',
+    outside: 'Vous semblez être hors de Casablanca : itinéraire calculé depuis le centre-ville.',
+  };
+
+  const useMyLocation = async () => {
+    const result = await requestLocation();
+    if (result.point) {
+      clearRoute();
+      setPlanNotice(null);
+    }
+    return result;
+  };
+
   const runItinerary = async (overrides = {}) => {
     const request = ++routeRequest.current;
     setLoading(true);
     setError(null);
     setQrDataUrl(null);
+    // Explicit overrides let the planner run immediately after setting state (e.g. from
+    // the assistant) without waiting for React to re-render with the new values.
+    const start = overrides.origin ?? origin;
+    const text = overrides.freeText ?? freeText;
+    const section = overrides.section ?? activeSection;
+    const meal = overrides.meal ?? mealTime;
+    const zone = overrides.fresh ? null : overrides.zone !== undefined ? overrides.zone || null : zoneFilter || null;
+    const duration = overrides.durationMin ?? (durationTouched ? Number(durationMin) : undefined);
+    const budget = overrides.budgetMad ?? (budgetTouched ? Number(budgetMad) : undefined);
     try {
-      const data = await generateItinerary({
-        lat: origin.lat,
-        lon: origin.lon,
-        duration_min: Number(durationMin),
-        budget_mad: Number(budgetMad),
-        transport,
+      const payload = {
+        lat: start.lat,
+        lon: start.lon,
+        transport: overrides.transport ?? transport,
         language,
-        free_text: freeText,
-        sections: overrides.fresh ? [] : activeSection && activeSection !== 'events' ? [activeSection] : [],
-        meal_time: !overrides.fresh && activeSection === 'restaurants' && mealTime ? mealTime : null,
+        free_text: text,
+        sections: overrides.fresh ? [] : section && section !== 'events' ? [section] : [],
+        meal_time: !overrides.fresh && section === 'restaurants' && meal ? meal : null,
         halal_mode: halalMode,
         traveller_mode: travellerMode,
-        zone: overrides.fresh ? null : zoneFilter || null,
+        zone,
         locked_poi_ids: overrides.locked ?? lockedIds,
         exclude_poi_ids: overrides.exclude ?? excludeIds,
-        days: Number(days),
+        days: Number(overrides.days ?? days),
         refinement_text: overrides.refine ?? refinementText,
-      });
+      };
+      if (duration !== undefined && duration !== null && !Number.isNaN(duration)) payload.duration_min = Number(duration);
+      if (budget !== undefined && budget !== null && !Number.isNaN(budget)) payload.budget_mad = Number(budget);
+      const data = await generateItinerary(payload);
       if (request !== routeRequest.current) return;
       setItinerary(data);
       try {
@@ -321,23 +408,67 @@ export default function App() {
   const applyTrail = t => {
     openPlanner({zone:t.zone});
     setDurationMin(t.duration_min);
+    setDurationTouched(true);
     setTransport(t.transport);
     setFreeText(t.story_fr);
     setLockedIds(t.poi_ids);
   };
-  const planFromQuestion = (question, criteria = {}) => {
-    const zone = criteria.area || ZONES.find(z => question.toLowerCase().includes(z.toLowerCase()));
-    openPlanner({zone: ZONES.includes(zone) ? zone : ''});
+  // "Create an itinerary" from the assistant: ask for the current location, then build
+  // the itinerary immediately instead of dropping the user on an empty planner page.
+  const planFromQuestion = async (question, criteria = {}) => {
+    const q = (question || '').trim() || freeText.trim();
+    const zone = criteria.area || ZONES.find(z => q.toLowerCase().includes(z.toLowerCase()));
+    const chosenZone = ZONES.includes(zone) ? zone : '';
+    openPlanner({ zone: chosenZone });
     setShowResults(false);
-    setFreeText(question);
-    const hours = question.match(/(\d+(?:[.,]\d+)?)\s*(?:hours?|heures?|h\b)/i);
-    if (/half.day|demi.journée|نصف يوم/i.test(question)) setDurationMin(240);
-    else if (hours) setDurationMin(Math.min(480, Math.max(30, Number(hours[1].replace(',','.')) * 60)));
-    const budget = criteria.budget ?? question.match(/(\d+)\s*(?:mad|dh|درهم)/i)?.[1];
-    if (budget != null) setBudgetMad(Number(budget));
-    if (/tram/i.test(question)) setTransport('tram');
-    else if (/taxi/i.test(question)) setTransport('taxi');
-    else if (/walk|pied|foot/i.test(question)) setTransport('foot');
+    setPlanNotice(null);
+    setFreeText(q);
+
+    const hours = q.match(/(\d+(?:[.,]\d+)?)\s*(?:hours?|heures?|h\b)/i);
+    let nextDuration = durationTouched ? Number(durationMin) : undefined;
+    if (/half.day|demi.journée|نصف يوم/i.test(q)) nextDuration = 240;
+    else if (hours) nextDuration = Math.min(480, Math.max(30, Number(hours[1].replace(',', '.')) * 60));
+    if (nextDuration !== undefined) {
+      setDurationMin(nextDuration);
+      setDurationTouched(true);
+    }
+
+    const budget = criteria.budget ?? q.match(/(\d+)\s*(?:mad|dh|درهم)/i)?.[1];
+    let nextBudget = budgetTouched ? Number(budgetMad) : undefined;
+    if (budget != null) {
+      nextBudget = Number(budget);
+      setBudgetMad(nextBudget);
+      setBudgetTouched(true);
+    }
+
+    let nextTransport = transport;
+    if (/tram/i.test(q)) nextTransport = 'tram';
+    else if (/taxi/i.test(q)) nextTransport = 'taxi';
+    else if (/walk|pied|foot/i.test(q)) nextTransport = 'foot';
+    setTransport(nextTransport);
+
+    // Browser permission prompt happens here (user gesture), then the itinerary is built.
+    const { point: located, status } = await requestLocation();
+    if (!located) {
+      const fallback = chosenZone ? ZONE_CENTROIDS[chosenZone] : CASA_CENTER;
+      setOrigin(fallback);
+      setPlanNotice(GEO_MESSAGES[status] || 'Localisation indisponible : itinéraire calculé depuis le centre de Casablanca.');
+    }
+
+    await runItinerary({
+      origin: located || (chosenZone ? ZONE_CENTROIDS[chosenZone] : CASA_CENTER),
+      freeText: q,
+      zone: chosenZone,
+      section: '',
+      meal: '',
+      transport: nextTransport,
+      durationMin: nextDuration,
+      budgetMad: nextBudget,
+      locked: [],
+      exclude: [],
+      refine: '',
+      days: 1,
+    });
   };
   const assistant = <Assistant active={showResults} seed={initialQuestion} onOpen={discover} onPlan={planFromQuestion}/>;
   if (showResults) return <>{assistant}</>;
@@ -436,6 +567,14 @@ export default function App() {
           )}
 
           <form onSubmit={handleSubmit} className="planner-form">
+            {(geoStatus === 'locating' || (loading && !itinerary)) && (
+              <div className="notice-card plan-progress" role="status" aria-live="polite">
+                {geoStatus === 'locating'
+                  ? '📍 Localisation en cours… autorisez l’accès à votre position.'
+                  : '🧭 Création de votre itinéraire…'}
+              </div>
+            )}
+            {planNotice && <div className="notice-card" role="status">{planNotice}</div>}
             {trails.length > 0 && (
               <label>
                 Parcours thématique rapide
@@ -460,11 +599,11 @@ export default function App() {
             <div className="row-3">
               <label>
                 Durée ({durationMin} min)
-                <input type="range" min="30" max="480" step="15" value={durationMin} onChange={(e) => setDurationMin(e.target.value)} />
+                <input type="range" min="30" max="480" step="15" value={durationMin} onChange={(e) => { setDurationMin(e.target.value); setDurationTouched(true); }} />
               </label>
               <label>
                 Budget (MAD)
-                <input type="number" min="0" max="5000" value={budgetMad} onChange={(e) => setBudgetMad(e.target.value)} />
+                <input type="number" min="0" max="5000" value={budgetMad} onChange={(e) => { setBudgetMad(e.target.value); setBudgetTouched(true); }} />
               </label>
               <label>
                 Jours
@@ -510,6 +649,18 @@ export default function App() {
               <input type="checkbox" checked={halalMode} onChange={(e) => setHalalMode(e.target.checked)} />
               Mode Halal / Sans alcool
             </label>
+
+            <button
+              type="button"
+              className="locate-btn"
+              disabled={geoStatus === 'locating'}
+              onClick={async () => {
+                const { point, status } = await useMyLocation();
+                if (!point) setPlanNotice(GEO_MESSAGES[status] || 'Localisation indisponible.');
+              }}
+            >
+              {geoStatus === 'locating' ? '📍 Localisation…' : '📍 Utiliser ma position actuelle'}
+            </button>
 
             <label>
               Vos envies (FR / AR / EN / Darija)

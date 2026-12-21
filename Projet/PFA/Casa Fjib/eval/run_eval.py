@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from backend.llm_client import extract_intent
 from backend.main import _RATE_BUCKETS, app
-from backend.tools import estimate_leg_mobility, haversine_m, search_pois
+from backend.tools import estimate_leg_mobility, haversine_m, search_pois, warm_encoder
 
 EVAL_DIR = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS_PATH = os.path.join(EVAL_DIR, "scenarios.json")
@@ -108,6 +108,9 @@ def main():
         scenarios = json.load(f)
 
     rows = []
+    # Semantic systems need the encoder warm; requests never load it themselves.
+    if os.getenv("DISABLE_SEMANTIC_SEARCH", "0") != "1":
+        warm_encoder()
     with TestClient(app) as client:
         for sc in scenarios:
             for sys_id, fn in (

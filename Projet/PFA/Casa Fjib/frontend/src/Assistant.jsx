@@ -64,7 +64,7 @@ export default function Assistant({active,seed,onOpen,onPlan}){
     if(!mobile)document.getElementById('match-'+cards.findIndex(c=>c.id===id))?.scrollIntoView({block:'nearest'});
   }
   return <div className="discovery-results" lang={lang==='darija'?'ar-MA':lang} dir={['ar','darija'].includes(lang)?'rtl':'ltr'}>
-    <header className="discovery-bar"><a href="#home"><Compass size={27}/>Casa Fjib.</a><button onClick={()=>onPlan(original||input,ctx||{})}>{t('go')} <ArrowRight size={15}/></button></header>
+    <header className="discovery-bar"><a href="#home"><Compass size={27}/>Casa Fjib.</a><button disabled={busy} onClick={()=>onPlan(original||input,ctx||{})}>{t('go')} <ArrowRight size={15}/></button></header>
     <div className="discovery-layout"><main className={'answer-pane '+(mobile&&tab==='map'?'mobile-hide':'')}>
       <h1 dir="auto">{original||t('title')}</h1>
       {current && current!==original && <div className="refinement" dir="auto">{current}</div>}

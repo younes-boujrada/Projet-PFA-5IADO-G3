@@ -108,6 +108,7 @@ class Index:
         self.length = np.asarray(lengths)
         self.vectors = None
         self.lock = threading.Lock()
+        self._dense_failed = False
 
     def dense_index(self) -> np.ndarray:
         with self.lock:
@@ -144,8 +145,22 @@ class Index:
             bm[indices] += (
                 np.log1p((n - len(posts) + 0.5) / (len(posts) + 0.5)) * tf * 2.2 / (tf + norm_len[indices])
             )
-        dense = self.dense_index() @ embedding_model().encode([query], normalize_embeddings=True)[0]
-        scores = 0.55 * np.maximum(0, dense) + 0.45 * bm / (bm + 5)
+        bm25_norm = bm / (bm + 5)
+        dense = np.zeros(n)
+        if not self._dense_failed:
+            try:
+                dense = self.dense_index() @ embedding_model().encode(
+                    [query], normalize_embeddings=True, show_progress_bar=False
+                )[0]
+            except Exception as exc:
+                # Cold/offline machine without the embedding model: degrade to BM25-only
+                # instead of failing every assistant request.
+                self._dense_failed = True
+                log.warning("dense_retrieval_unavailable error=%s", str(exc)[:120])
+        if self._dense_failed:
+            scores = bm25_norm
+        else:
+            scores = 0.55 * np.maximum(0, dense) + 0.45 * bm25_norm
         idx = np.argsort(-scores, kind="stable")
         result = []
         for i in idx:

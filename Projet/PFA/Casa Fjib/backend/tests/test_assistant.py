@@ -2,6 +2,8 @@
 from datetime import date
 from types import SimpleNamespace
 
+import pytest
+
 from backend.assistant import Criteria, Question, criteria_for, eligible, event_card, period
 
 TODAY = date(2026, 12, 10)
@@ -35,4 +37,23 @@ def test_event_budget_date_and_type_are_exact():
     assert not fits(price_mad=101)
     assert not fits(price_mad=0, end_date="2026-12-09")
     assert not fits(price_mad=0, category="expo")
+
+
+def test_period_supports_french_arabic_and_rejects_invalid_dates():
+    assert period("concerts on march 26, 2027", TODAY) == (date(2027, 3, 26),) * 2
+    # French month names used to crash strptime with ValueError -> HTTP 500.
+    assert period("concert 26 mars 2027", TODAY) == (date(2027, 3, 26),) * 2
+    assert period("festival 14 fevrier 2027", TODAY) == (date(2027, 2, 14),) * 2
+    assert period("expo 5 aout 2027", TODAY) == (date(2027, 8, 5),) * 2
+    assert period("حفل 26 مارس 2027", TODAY) == (date(2027, 3, 26),) * 2
+    assert period("concert 2027-03-26", TODAY) == (date(2027, 3, 26),) * 2
+    # Month + year still yields the whole month.
+    assert period("festival mars 2027", TODAY) == (date(2027, 3, 1), date(2027, 3, 31))
+    # Invalid explicit dates raise ValueError so /api/assistant can answer 422.
+    with pytest.raises(ValueError):
+        period("concert 31 fevrier 2027", TODAY)
+    with pytest.raises(ValueError):
+        period("concert 2027-02-31", TODAY)
+    # Unknown words are not treated as dates.
+    assert period("best cafe in casablanca", TODAY) == (None, None)
 
