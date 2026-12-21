@@ -1,0 +1,74 @@
+name: CI
+
+# The app lives in a subfolder, so this workflow has to sit at the repo root:
+# GitHub only reads .github/workflows/ at the top level.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Projet/PFA/Casa Fjib/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "Projet/PFA/Casa Fjib/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: "Projet/PFA/Casa Fjib"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: "Projet/PFA/Casa Fjib/backend/requirements.txt"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      # The release manifest stores SHA-256 over CRLF bytes, so Git must not
+      # rewrite data/processed/** on a Linux checkout. This is the regression
+      # guard for the "catalog integrity check failed" bug.
+      - name: Release artifacts are byte-exact
+        run: >
+          python -c "import pathlib,sys;
+          b = pathlib.Path('data/processed/v1-ff5c0e8c266e/manifest.json').read_bytes();
+          n = b.count(b'\r\n');
+          print(f'manifest.json: {len(b)} bytes, {n} CRLF');
+          sys.exit(0 if n else 'line endings were normalised; manifest hashes will not verify')"
+
+      - name: Run tests
+        run: python -m pytest -q
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: "Projet/PFA/Casa Fjib/frontend"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: "Projet/PFA/Casa Fjib/frontend/package-lock.json"
+
+      - run: npm ci
+
+      - run: npm run build
