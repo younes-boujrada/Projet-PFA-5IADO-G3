@@ -21,14 +21,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-defaults:
-  run:
-    working-directory: "Projet/PFA/Casa Fjib"
-
 jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: "Projet/PFA/Casa Fjib"
     steps:
       - uses: actions/checkout@v4
 
@@ -58,6 +57,9 @@ jobs:
   frontend:
     name: Frontend build
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: "Projet/PFA/Casa Fjib/frontend"
     steps:
       - uses: actions/checkout@v4
 
