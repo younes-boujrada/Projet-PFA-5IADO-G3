@@ -311,6 +311,8 @@ python eval/run_eval.py
 
 ## 11. CI/CD (`.github/workflows/ci.yml`)
 
+> Dépôt GitHub : le workflow actif est à la **racine du dépôt** (`.github/workflows/ci.yml`), car GitHub ignore les workflows placés dans un sous-dossier ; celui de ce dossier ne sert que si le projet est publié seul.
+
 ```yaml
 # pip install → pytest → npm ci → npm run build
 ```
