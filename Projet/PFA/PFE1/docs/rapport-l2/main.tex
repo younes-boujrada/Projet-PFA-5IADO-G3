@@ -1,0 +1,251 @@
+﻿\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+% Le français est chargé s'il est installé (Overleaf, TeX Live complet).
+\IfFileExists{french.ldf}{%
+  \usepackage[french]{babel}\frenchsetup{StandardLists=true}}{}
+\usepackage[margin=2.2cm,headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage{array,tabularx,booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{amssymb}
+\usepackage{titlesec}
+\usepackage{needspace}
+\usepackage{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------------
+%  Informations de l'équipe (À REMPLIR)
+% ---------------------------------------------------------------------
+\newcommand{\NomCourt}{Casa Fjib}
+\newcommand{\NumProjet}{n\textsuperscript{o} du catalogue ou « hors catalogue »}
+\newcommand{\IntituleProjet}{Application de recommandation et de navigation touristique intelligente à Casablanca}
+\newcommand{\Depot}{URL à renseigner}
+\newcommand{\CommitRef}{référence Git à renseigner}
+\newcommand{\DateRemise}{date de remise à confirmer}
+\newcommand{\Coordinateur}{à confirmer}
+
+% Affichage des consignes : \consignesfalse avant de rendre le document
+\newif\ifconsignes
+\consignesfalse
+
+% ---------------------------------------------------------------------
+%  Mise en forme
+% ---------------------------------------------------------------------
+\definecolor{encre}{HTML}{12343B}
+\definecolor{accent}{HTML}{0F766E}
+\definecolor{fond}{HTML}{EAF3F2}
+\definecolor{aremplir}{HTML}{B45309}
+
+\newcommand{\zone}[1]{\textcolor{aremplir}{\itshape #1}}
+\newcommand{\case}{$\square$}
+\newcommand{\coche}{$\boxtimes$}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.35}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{nosep,leftmargin=1.4em}
+
+\titleformat{\section}{\large\bfseries\color{encre}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{14pt}{4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{encre} PFA, compte rendu d'avancement, semaine 2}
+\fancyhead[R]{\small\color{encre}\NomCourt}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{consigne}{colback=fond,colframe=fond,boxrule=0pt,arc=2mm,
+  left=3mm,right=3mm,top=2mm,bottom=2mm,fontupper=\small}
+
+\hypersetup{pdftitle={PFA, compte rendu d'avancement, semaine 2},pdfauthor={\NomCourt}}
+
+% ======================================================================
+\begin{document}
+\begin{center}
+{\small\color{accent}\bfseries Développement et déploiement d'applications intelligentes}\\[4pt]
+{\LARGE\bfseries\color{encre} Compte rendu d'avancement du PFA}\\[3pt]
+{\large Fin de la semaine 2 --- Livrable L2, « MVP mesuré »}
+\end{center}
+\section{Identification}
+\par\noindent\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}\toprule
+Projet & Sujet 32. \IntituleProjet\\
+Nom court & Casa Fjib (CasaTrip dans la fiche de cadrage)\\
+Dépôt et version L2 & \Depot{} ; \CommitRef\\
+Coordinateur / remise & \Coordinateur{} ; \DateRemise\\\bottomrule
+\end{tabularx}
+\par\noindent\begin{tabularx}{\linewidth}{@{}LLL@{}}\toprule
+\textbf{Membre} & \textbf{Compte GitHub} & \textbf{Rôle au cadrage}\\\midrule
+Boujrada Younes & À renseigner & Interface, carte et données\\
+Maldani Mostafa & À renseigner & API et agent IA\\\bottomrule
+\end{tabularx}
+
+\section{Synthèse de l'avancement}
+Le visiteur décrit une sortie à Casablanca et obtient un parcours sur la carte. Sur les 30 scénarios archivés, le système complet satisfait les 30 contrôles automatiques. Une démonstration locale révèle cependant un écart important : le circuit respecte le budget et la durée, mais la pause café demandée ne figure pas parmi les arrêts. La priorité proposée pour la semaine 3 est de mesurer cette pertinence.
+
+\textbf{Position par rapport au planning :} à confirmer par le binôme à partir du commit de fin de semaine 2. Les mesures locales portent sur la copie disponible lors de la préparation du rapport.
+
+\section{Rappel du périmètre validé}
+\textbf{Scénario principal.} Demander trois heures à pied autour de la place Mohammed V, avec architecture Art déco, pause café et budget de 150~MAD. Résultat attendu : des étapes ordonnées, localisées et compatibles avec ces préférences.
+
+\textbf{Scénario dégradé.} Pour une demande de vol vers Marrakech, l'API renvoie le code \texttt{OUT\_OF\_SCOPE}. L'application ne lance aucune réservation (cas h09, annexe B).
+
+\par\noindent\begin{tabularx}{\linewidth}{@{}lLLL@{}}\toprule
+& \textbf{Fonction} & \textbf{Rôle référent} & \textbf{État et preuve}\\\midrule
+1 & Données et carte & Y. Boujrada & Démontré, annexe A\\
+2 & Sélection sous contraintes & M. Maldani & Mesuré, annexe B\\
+3 & Requête et restitution & Interface et API & Démontré, cas e01\\\bottomrule
+\end{tabularx}
+
+\textbf{Évolution du périmètre.} La réservation et le guidage vocal en temps réel restent hors du MVP décrit dans la fiche de suivi. Le binôme doit confirmer les éventuels changements approuvés.
+
+\newpage
+\section{Contenu du livrable L2}
+\par\noindent\begin{tabularx}{\linewidth}{@{}LP{2.5cm}L@{}}\toprule
+\textbf{Élément attendu} & \textbf{État} & \textbf{Élément vérifiable}\\\midrule
+Scénario principal sur données réelles & Partiel & Circuit retourné ; demande de café non satisfaite (e01).\\
+Deux outils de l'agent & Implémentés & Recherche spatiale et calcul de trajet dans \texttt{backend/tools.py}. Le fournisseur de routage utilisé demande une trace.\\
+Abstention et actions sensibles & Testé & h08 et h09 ; réservation exclue du périmètre.\\
+API de santé et métier & Testé & \texttt{/api/health} et \texttt{/api/itinerary}.\\
+Tests automatisés & Testé & 31 réussites en 5,13~s ; journal en annexe A.\\
+CI sur la branche principale & À justifier & Workflow présent ; lien d'exécution à joindre.\\
+Construction Docker & À vérifier & Fichiers présents ; moteur Docker local indisponible au contrôle.\\
+Jeu de test et premier score & Mesuré & 30 cas ; résultats détaillés en annexe B.\\
+Trois échecs analysés & Documenté & Rubrique~\ref{sec:echecs}.\\\bottomrule
+\end{tabularx}
+
+\section{Démonstration reproductible}
+Depuis la racine du dépôt, dans deux terminaux, avec Python, Node.js et les fichiers de données du projet :
+\begin{tcolorbox}[colback=white,colframe=encre!35,fontupper=\small\ttfamily]
+python -m pip install -r backend/requirements.txt\\
+python -m uvicorn backend.main:app --port 8000\\[2pt]
+cd frontend\\
+npm ci\\
+npm run dev
+\end{tcolorbox}
+Ouvrir \url{http://localhost:5173}. Pour reproduire le mode de la mesure locale, définir \path{DISABLE_SEMANTIC_SEARCH=1} dans le terminal de l'API avant son lancement et utiliser le repli par règles pour l'intention.
+
+\par\noindent\begin{tabularx}{\linewidth}{@{}P{3cm}L@{}}\toprule
+Entrée & Cas e01 de \texttt{eval/scenarios.json} ; marche, 180~min, 150~MAD.\\
+Réponse enregistrée & Gare CTM Casablanca -- principale, Les Résidences Franceska, Docker Maroc. Total : 135~min de visite et 5~min de déplacement ; coût estimé : 0~MAD.\\
+Durée & 1,176~s côté API ; 3,255~s aller-retour pour cet appel HTTP local.\\
+Trace & \texttt{preuves/e01.json} ; fournisseur d'intention : \texttt{rule\_fallback}.\\\bottomrule
+\end{tabularx}
+
+\newpage
+\section{Résultats mesurés}\label{sec:resultats}
+\par\noindent\begin{tabularx}{\linewidth}{@{}LLL@{}}\toprule
+\textbf{Indicateur} & \textbf{Cible ou référence} & \textbf{Mesure}\\\midrule
+Contraintes ou abstention correcte & Budget et durée demandés ; refus hors périmètre & 30/30 pour C et D ; 5/30 pour A et B.\\
+Temps de réponse & Moins de 5~s selon le cadrage & e01 local : 3,255~s côté client. Médiane D du banc : 77,56~ms.\\
+Adéquation aux envies & Art déco et pause café sur e01 & Aucun café identifiable parmi les trois étapes retournées lors de la démonstration.\\\bottomrule
+\end{tabularx}
+\textbf{Lecture.} Le jeu comporte 28 sorties et 2 demandes hors périmètre. Le banc archivé désactive la météo et le routage OSRM public. Son score vérifie un indicateur de contraintes produit par l'API ou le refus attendu. Il ne mesure ni la pertinence touristique ni la disponibilité des services externes.
+
+\section{Analyse de trois échecs}\label{sec:echecs}
+\par\noindent\begin{tabularx}{\linewidth}{@{}P{2.9cm}LL@{}}\toprule
+\textbf{Cas et attendu} & \textbf{Observation et cause probable} & \textbf{Correction ou contrôle proposé}\\\midrule
+e01, circuit avec café & En local, trois arrêts répondent aux contraintes chiffrées mais aucun ne correspond clairement à une pause café. Le score ignore ce critère. & Ajouter une vérification de catégorie et examiner les candidats retenus en mode règles.\\
+e02, Habous, 150~min et 100~MAD & A échoue au contrôle combiné. Le tri retient les quatre lieux les plus proches sans ajuster le choix au temps et au coût. Le CSV ne distingue pas la limite dépassée. & Comparer A et C sur le même cas ; journaliser séparément coût et durée.\\
+h09, refuser la réservation & A échoue au test de refus : cette référence géographique ne classe pas l'intention. D réussit le contrôle. & Conserver ce cas en régression ; ajouter des reformulations de la demande.\\\bottomrule
+\end{tabularx}
+
+\section{Prévu, réalisé, écarts}\label{sec:ecarts}
+\par\noindent\begin{tabularx}{\linewidth}{@{}LLL@{}}\toprule
+\textbf{Prévu au cadrage} & \textbf{Réalisé} & \textbf{Écart et risque}\\\midrule
+Proposer un circuit selon les envies & Carte et calcul de circuit opérationnels & Pertinence à évaluer ; risque élevé pour l'usage touristique.\\
+Montrer un MVP reproductible & Démo locale, tests et résultats disponibles & CI et construction sur machine vierge à prouver ; risque moyen.\\\bottomrule
+\end{tabularx}
+
+\newpage
+\section{Contribution de chaque membre}
+La fiche du 15 novembre 2026 attribue les rôles ci-dessous. L'historique Git de la semaine est nécessaire pour attribuer les réalisations et chiffrer les parts individuelles.
+\par\noindent\begin{tabularx}{\linewidth}{@{}P{3.2cm}LLP{1.7cm}@{}}\toprule
+\textbf{Membre} & \textbf{Périmètre à documenter} & \textbf{Commits ou PR} & \textbf{Part}\\\midrule
+Boujrada Younes & Interface, carte et données & À rattacher au jalon L2 & À valider\\
+Maldani Mostafa & FastAPI, sélection et agent & À rattacher au jalon L2 & À valider\\\bottomrule
+\end{tabularx}
+\textbf{Fonctionnement du binôme.} Dates des réunions, revues effectuées et décisions prises à renseigner conjointement avant la remise.
+
+\section{Plan de la semaine 3}\label{sec:plan}
+Proposition de répartition à valider par le binôme.
+\par\noindent\begin{tabularx}{\linewidth}{@{}LP{2.4cm}P{2.3cm}L@{}}\toprule
+\textbf{Tâche} & \textbf{Responsable proposé} & \textbf{Échéance proposée} & \textbf{Critère de fin}\\\midrule
+Mesurer la pertinence des étapes & Binôme & Début de S3 & Grille par envie ; annotation des résultats de e01 et e02.\\
+Tracer les contraintes et les replis & M. Maldani & Milieu de S3 & Coût, durée, fournisseur et motif de repli visibles dans une trace.\\
+Vérifier la démonstration depuis un clone & Y. Boujrada & Avant le gel & Capture lisible ; version et procédure de lancement identifiées.\\
+Tester le déploiement et geler le code & Binôme & 48~h avant la soutenance & Construction Docker vérifiée et lien de CI joint au tag.\\\bottomrule
+\end{tabularx}
+\textbf{Périmètre proposé.} Concentrer la semaine sur la mesure et la reproductibilité.\\
+\textbf{Question proposée à l'enseignant.} Pour la soutenance, une annotation manuelle des envies respectées par étape convient-elle comme mesure complémentaire au respect du budget et de la durée ?
+
+\section{Déclaration de l'équipe}
+À signer après vérification du jalon et de la répartition des contributions.\\
+Nous certifions que ce compte rendu décrit l'état réel du projet à la date de remise et que la répartition du travail indiquée est exacte.
+\par\noindent\begin{tabularx}{\linewidth}{@{}LLL@{}}\toprule
+\textbf{Membre} & \textbf{Date} & \textbf{Signature}\\\midrule
+Boujrada Younes & & \\[10pt]
+Maldani Mostafa & & \\[10pt]\bottomrule
+\end{tabularx}
+
+\newpage\appendix
+\section*{Annexe A --- Démonstration et preuves locales}
+\includegraphics[width=\linewidth]{preuves/demo.png}
+
+\textbf{Figure A1.} Interface du planificateur après soumission de la demande e01. La carte et la liste présentent le circuit calculé. La capture correspond à une répétition de la démonstration ; la mesure chronométrée figure dans le fichier de réponse.
+
+\begin{itemize}
+\item \texttt{preuves/e01.json} : réponse HTTP sauvegardée, avec identifiants des lieux, contraintes, fournisseur et latence.
+\item \texttt{preuves/pytest.txt} : sortie de \texttt{python -m pytest backend/tests -q} sur une copie isolée du backend et des données. Les tests d'intégration désactivent les services externes.
+\item \texttt{preuves/results.csv} : copie des 120 observations archivées dans \texttt{eval/results.csv}. Le protocole est défini dans \texttt{eval/run\_eval.py}.
+\item Fiche de suivi du sujet 32, jalon de cadrage : identité du binôme, rôles déclarés et scénario cible.
+\end{itemize}
+\textbf{Pièce à joindre avant dépôt :} capture ou lien de l'exécution CI correspondant à la version L2.
+
+\newpage
+\section*{Annexe B --- Résultats par scénario}
+A : quatre lieux les plus proches ; B : intention et voisins proches ; C : solveur sans plongements sémantiques ; D : solveur avec recherche sémantique. Un 1 indique que le contrôle du banc a réussi. Les latences ci-dessous sont celles de D.
+\begin{center}\small\renewcommand{\arraystretch}{1.03}
+\begin{tabular}{lrrrrr}\toprule
+\textbf{Cas} & \textbf{A} & \textbf{B} & \textbf{C} & \textbf{D} & \textbf{D (ms)}\\\midrule
+e01 & 0 & 0 & 1 & 1 & 577,64 \\
+e02 & 0 & 0 & 1 & 1 & 85,11 \\
+e03 & 0 & 0 & 1 & 1 & 62,61 \\
+e04 & 0 & 0 & 1 & 1 & 336,48 \\
+e05 & 0 & 0 & 1 & 1 & 88,23 \\
+e06 & 0 & 0 & 1 & 1 & 227,84 \\
+e07 & 0 & 0 & 1 & 1 & 111,85 \\
+e08 & 0 & 0 & 1 & 1 & 84,83 \\
+e09 & 0 & 0 & 1 & 1 & 98,29 \\
+e10 & 0 & 1 & 1 & 1 & 70,13 \\
+m01 & 1 & 0 & 1 & 1 & 126,95 \\
+m02 & 0 & 0 & 1 & 1 & 79,07 \\
+m03 & 0 & 0 & 1 & 1 & 77,75 \\
+m04 & 0 & 0 & 1 & 1 & 69,09 \\
+m05 & 1 & 0 & 1 & 1 & 71,69 \\
+m06 & 0 & 0 & 1 & 1 & 71,58 \\
+m07 & 0 & 0 & 1 & 1 & 64,99 \\
+m08 & 0 & 0 & 1 & 1 & 78,22 \\
+m09 & 0 & 0 & 1 & 1 & 146,79 \\
+m10 & 1 & 0 & 1 & 1 & 69,53 \\
+h01 & 0 & 0 & 1 & 1 & 86,88 \\
+h02 & 0 & 0 & 1 & 1 & 77,37 \\
+h03 & 0 & 0 & 1 & 1 & 62,03 \\
+h04 & 0 & 0 & 1 & 1 & 67,63 \\
+h05 & 1 & 1 & 1 & 1 & 76,56 \\
+h06 & 0 & 0 & 1 & 1 & 87,39 \\
+h07 & 0 & 0 & 1 & 1 & 67,03 \\
+h08 & 0 & 1 & 1 & 1 & 4,09 \\
+h09 & 0 & 1 & 1 & 1 & 3,71 \\
+h10 & 1 & 1 & 1 & 1 & 65,47 \\
+\bottomrule\end{tabular}\end{center}
+\end{document}
+
+

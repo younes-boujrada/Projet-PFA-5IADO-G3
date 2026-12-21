@@ -1,0 +1,81 @@
+======================================================================
+CASABLANCA PLACES DATASET — CLEANING & MERGING REPORT
+======================================================================
+
+1. RAW RECORDS PER SOURCE
+  - OpenStreetMap (Overpass API): 2337 raw elements
+  - Overture Maps (places theme):  28263 raw places
+  - Foursquare Open Source:        0 (skipped; multi-GB global partition exceeds target)
+
+2. REMOVALS PER CLEANING RULE
+  [OpenStreetMap]
+    * Dropped (no name):                736
+    * Dropped (no coord / out of bbox): 0
+    * Dropped (outside 12 categories):  16
+    * Retained valid OSM places:        1585
+
+  [Overture Maps]
+    * Dropped (confidence < 0.5):       12921
+    * Dropped (no name):                0
+    * Dropped (no coord / out of bbox): 0
+    * Dropped (outside 12 categories):  11625
+    * Retained valid Overture places:   3717
+
+3. DEDUPLICATION (Thresholds: same category, distance <= 150m, name similarity >= 0.82)
+  - Total candidate places:             5302
+  - Duplicate records merged:           356
+  - Final unique places in dataset:     4946
+
+4. FINAL COUNTS PER CATEGORY (12 target categories)
+  - restaurant      :  1486 places ( 30.0%)
+  - cafe            :  1422 places ( 28.8%)
+  - fast_food       :   292 places (  5.9%)
+  - bar             :   312 places (  6.3%)
+  - nightclub       :    36 places (  0.7%)
+  - museum          :    63 places (  1.3%)
+  - attraction      :   248 places (  5.0%)
+  - accommodation   :   362 places (  7.3%)
+  - park            :   477 places (  9.6%)
+  - beach           :    49 places (  1.0%)
+  - shopping        :   105 places (  2.1%)
+  - entertainment   :    94 places (  1.9%)
+
+5. DISTRIBUTION PER NEIGHBOURHOOD (ZONE)
+  - Maarif            :   650 places ( 13.1%)
+  - Habous            :   592 places ( 12.0%)
+  - Ain Sebaa         :   581 places ( 11.7%)
+  - Casa Port/Centre  :   573 places ( 11.6%)
+  - Gauthier          :   517 places ( 10.5%)
+  - Racine            :   480 places (  9.7%)
+  - Hay Hassani       :   348 places (  7.0%)
+  - Californie        :   329 places (  6.7%)
+  - Ain Diab          :   228 places (  4.6%)
+  - Anfa/Corniche     :   219 places (  4.4%)
+  - Sidi Maarouf      :   200 places (  4.0%)
+  - Old Medina        :   156 places (  3.2%)
+  - Bouskoura         :    73 places (  1.5%)
+
+6. MISSING VALUE ANALYSIS (% MISSING PER COLUMN)
+  - id                  :     0 missing (  0.0%)
+  - name                :     0 missing (  0.0%)
+  - name_ar             :  4621 missing ( 93.4%)
+  - category            :     0 missing (  0.0%)
+  - subcategory         :     0 missing (  0.0%)
+  - zone                :     0 missing (  0.0%)
+  - lat                 :     0 missing (  0.0%)
+  - lon                 :     0 missing (  0.0%)
+  - address             :   787 missing ( 15.9%)
+  - phone               :  1951 missing ( 39.4%)
+  - website             :  3618 missing ( 73.2%)
+  - opening_hours       :  4839 missing ( 97.8%)
+  - fee                 :  4941 missing ( 99.9%)
+  - price_min_mad_est   :     0 missing (  0.0%)
+  - price_max_mad_est   :     0 missing (  0.0%)
+  - price_is_estimated  :     0 missing (  0.0%)
+  - sources             :     0 missing (  0.0%)
+  - source_ids          :     0 missing (  0.0%)
+
+7. SOURCES CONTRIBUTION BREAKDOWN
+  - Contributed by [overture]:  3404 places ( 68.8%)
+  - Contributed by [osm]:  1256 places ( 25.4%)
+  - Contributed by [osm,overture]:   286 places (  5.8%)

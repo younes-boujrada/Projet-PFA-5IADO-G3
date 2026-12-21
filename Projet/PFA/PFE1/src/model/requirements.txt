@@ -1,0 +1,9 @@
+# Install with the existing backend requirements. CUDA PyTorch is optional.
+peft==0.22.0
+accelerate==1.16.0
+transformers>=4.46.3,<5
+openpyxl>=3.1
+ruff>=0.9
+# Optional for CUDA 4-bit QLoRA training on an 8GB GPU.
+bitsandbytes>=0.43; platform_system != "Windows"
+

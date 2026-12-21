@@ -1,0 +1,9 @@
+{
+  "name": "Casa Fjib — Casablanca Smart Tourism",
+  "short_name": "Casa Fjib",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f3460",
+  "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}]
+}

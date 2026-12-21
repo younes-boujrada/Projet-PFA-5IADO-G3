@@ -1,0 +1,21 @@
+{
+  "base": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "release": "v1-ff5c0e8c266e",
+  "training_examples": 70,
+  "validation_examples": 21,
+  "validation_loss": [
+    2.4115609668550038,
+    2.2000817230769565,
+    2.1647386096772694
+  ],
+  "best_loss": 2.1647386096772694,
+  "optimizer": "AdamW",
+  "scheduler": "cosine",
+  "seed": 32,
+  "lr": 0.001,
+  "batch": 5,
+  "accum": 2,
+  "patience": 2,
+  "four_bit": false
+}

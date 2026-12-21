@@ -1,0 +1,603 @@
+{
+  "sources": {
+    "casablanca_places.csv": {
+      "rows": 4946,
+      "fields": [
+        "address",
+        "category",
+        "fee",
+        "id",
+        "lat",
+        "lon",
+        "name",
+        "name_ar",
+        "opening_hours",
+        "phone",
+        "price_is_estimated",
+        "price_max_mad_est",
+        "price_min_mad_est",
+        "source_ids",
+        "sources",
+        "subcategory",
+        "website",
+        "zone"
+      ],
+      "missing": {
+        "address": 787,
+        "category": 0,
+        "fee": 4941,
+        "id": 0,
+        "lat": 0,
+        "lon": 0,
+        "name": 0,
+        "name_ar": 4621,
+        "opening_hours": 4839,
+        "phone": 1951,
+        "price_is_estimated": 0,
+        "price_max_mad_est": 0,
+        "price_min_mad_est": 0,
+        "source_ids": 0,
+        "sources": 0,
+        "subcategory": 0,
+        "website": 3618,
+        "zone": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "address,category,fee,id,lat,lon,name,name_ar,opening_hours,phone,price_is_estimated,price_max_mad_est,price_min_mad_est,source_ids,sources,subcategory,website,zone": 4946
+      },
+      "replacement_characters": 3
+    },
+    "casablanca_places.json": {
+      "rows": 4946,
+      "fields": [
+        "address",
+        "category",
+        "fee",
+        "id",
+        "lat",
+        "lon",
+        "name",
+        "name_ar",
+        "opening_hours",
+        "phone",
+        "price_is_estimated",
+        "price_max_mad_est",
+        "price_min_mad_est",
+        "source_ids",
+        "sources",
+        "subcategory",
+        "website",
+        "zone"
+      ],
+      "missing": {
+        "address": 787,
+        "category": 0,
+        "fee": 4941,
+        "id": 0,
+        "lat": 0,
+        "lon": 0,
+        "name": 0,
+        "name_ar": 4621,
+        "opening_hours": 4839,
+        "phone": 1951,
+        "price_is_estimated": 0,
+        "price_max_mad_est": 0,
+        "price_min_mad_est": 0,
+        "source_ids": 0,
+        "sources": 0,
+        "subcategory": 0,
+        "website": 3618,
+        "zone": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "address,category,fee,id,lat,lon,name,name_ar,opening_hours,phone,price_is_estimated,price_max_mad_est,price_min_mad_est,source_ids,sources,subcategory,website,zone": 4946
+      },
+      "replacement_characters": 3
+    },
+    "casablanca_places.xlsx": {
+      "rows": 4946,
+      "fields": [
+        "address",
+        "category",
+        "fee",
+        "id",
+        "lat",
+        "lon",
+        "name",
+        "name_ar",
+        "opening_hours",
+        "phone",
+        "price_is_estimated",
+        "price_max_mad_est",
+        "price_min_mad_est",
+        "source_ids",
+        "sources",
+        "subcategory",
+        "website",
+        "zone"
+      ],
+      "missing": {
+        "address": 787,
+        "category": 0,
+        "fee": 4941,
+        "id": 0,
+        "lat": 0,
+        "lon": 0,
+        "name": 0,
+        "name_ar": 4621,
+        "opening_hours": 4839,
+        "phone": 1951,
+        "price_is_estimated": 0,
+        "price_max_mad_est": 0,
+        "price_min_mad_est": 0,
+        "source_ids": 0,
+        "sources": 0,
+        "subcategory": 0,
+        "website": 3618,
+        "zone": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "address,category,fee,id,lat,lon,name,name_ar,opening_hours,phone,price_is_estimated,price_max_mad_est,price_min_mad_est,source_ids,sources,subcategory,website,zone": 4946
+      },
+      "replacement_characters": 3
+    },
+    "cleaning_report.txt": {
+      "rows": 81,
+      "fields": [],
+      "missing": {},
+      "exact_duplicate_rows": 9,
+      "schema_shapes": {
+        "str": 81
+      },
+      "replacement_characters": 0
+    },
+    "data/casablanca_places.csv": {
+      "rows": 4946,
+      "fields": [
+        "address",
+        "category",
+        "fee",
+        "id",
+        "lat",
+        "lon",
+        "name",
+        "name_ar",
+        "opening_hours",
+        "phone",
+        "price_is_estimated",
+        "price_max_mad_est",
+        "price_min_mad_est",
+        "source_ids",
+        "sources",
+        "subcategory",
+        "website",
+        "zone"
+      ],
+      "missing": {
+        "address": 787,
+        "category": 0,
+        "fee": 4941,
+        "id": 0,
+        "lat": 0,
+        "lon": 0,
+        "name": 0,
+        "name_ar": 4621,
+        "opening_hours": 4839,
+        "phone": 1951,
+        "price_is_estimated": 0,
+        "price_max_mad_est": 0,
+        "price_min_mad_est": 0,
+        "source_ids": 0,
+        "sources": 0,
+        "subcategory": 0,
+        "website": 3618,
+        "zone": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "address,category,fee,id,lat,lon,name,name_ar,opening_hours,phone,price_is_estimated,price_max_mad_est,price_min_mad_est,source_ids,sources,subcategory,website,zone": 4946
+      },
+      "replacement_characters": 3
+    },
+    "data/casablanca_places.json": {
+      "rows": 4946,
+      "fields": [
+        "address",
+        "category",
+        "fee",
+        "hours_verified",
+        "id",
+        "lat",
+        "lon",
+        "meal_tags",
+        "name",
+        "name_ar",
+        "opening_hours",
+        "phone",
+        "popularity_score",
+        "price_is_estimated",
+        "price_max_mad_est",
+        "price_min_mad_est",
+        "section",
+        "source_ids",
+        "sources",
+        "subcategory",
+        "visit_min",
+        "website",
+        "wheelchair",
+        "zone"
+      ],
+      "missing": {
+        "address": 787,
+        "category": 0,
+        "fee": 4941,
+        "hours_verified": 0,
+        "id": 0,
+        "lat": 0,
+        "lon": 0,
+        "meal_tags": 0,
+        "name": 0,
+        "name_ar": 4621,
+        "opening_hours": 4839,
+        "phone": 1951,
+        "popularity_score": 0,
+        "price_is_estimated": 0,
+        "price_max_mad_est": 0,
+        "price_min_mad_est": 0,
+        "section": 362,
+        "source_ids": 0,
+        "sources": 0,
+        "subcategory": 0,
+        "visit_min": 0,
+        "website": 3618,
+        "wheelchair": 0,
+        "zone": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "address,category,fee,hours_verified,id,lat,lon,meal_tags,name,name_ar,opening_hours,phone,popularity_score,price_is_estimated,price_max_mad_est,price_min_mad_est,section,source_ids,sources,subcategory,visit_min,website,wheelchair,zone": 4946
+      },
+      "replacement_characters": 3
+    },
+    "data/casablanca_places.xlsx": {
+      "rows": 4946,
+      "fields": [
+        "address",
+        "category",
+        "fee",
+        "id",
+        "lat",
+        "lon",
+        "name",
+        "name_ar",
+        "opening_hours",
+        "phone",
+        "price_is_estimated",
+        "price_max_mad_est",
+        "price_min_mad_est",
+        "source_ids",
+        "sources",
+        "subcategory",
+        "website",
+        "zone"
+      ],
+      "missing": {
+        "address": 787,
+        "category": 0,
+        "fee": 4941,
+        "id": 0,
+        "lat": 0,
+        "lon": 0,
+        "name": 0,
+        "name_ar": 4621,
+        "opening_hours": 4839,
+        "phone": 1951,
+        "price_is_estimated": 0,
+        "price_max_mad_est": 0,
+        "price_min_mad_est": 0,
+        "source_ids": 0,
+        "sources": 0,
+        "subcategory": 0,
+        "website": 3618,
+        "zone": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "address,category,fee,id,lat,lon,name,name_ar,opening_hours,phone,price_is_estimated,price_max_mad_est,price_min_mad_est,source_ids,sources,subcategory,website,zone": 4946
+      },
+      "replacement_characters": 3
+    },
+    "data/cleaning_report.txt": {
+      "rows": 81,
+      "fields": [],
+      "missing": {},
+      "exact_duplicate_rows": 9,
+      "schema_shapes": {
+        "str": 81
+      },
+      "replacement_characters": 0
+    },
+    "data/events.json": {
+      "rows": 6,
+      "fields": [
+        "category",
+        "date",
+        "end_date",
+        "location",
+        "source",
+        "title",
+        "url"
+      ],
+      "missing": {
+        "category": 0,
+        "date": 0,
+        "end_date": 0,
+        "location": 0,
+        "source": 0,
+        "title": 0,
+        "url": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "category,date,end_date,location,source,title,url": 6
+      },
+      "replacement_characters": 0
+    },
+    "data/heritage_stories.json": {
+      "rows": 12,
+      "fields": [
+        "key",
+        "value"
+      ],
+      "missing": {
+        "key": 0,
+        "value": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "key,value": 12
+      },
+      "replacement_characters": 0
+    },
+    "data/local_tips.json": {
+      "rows": 9,
+      "fields": [
+        "key",
+        "value"
+      ],
+      "missing": {
+        "key": 0,
+        "value": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "key,value": 9
+      },
+      "replacement_characters": 0
+    },
+    "data\\poi_vectors.npy": {
+      "shape": [
+        4946,
+        384
+      ],
+      "nonfinite": 0
+    },
+    "data/pois_casablanca.json": {
+      "rows": 4946,
+      "fields": [
+        "address",
+        "category",
+        "fee",
+        "id",
+        "lat",
+        "lon",
+        "name",
+        "name_ar",
+        "opening_hours",
+        "phone",
+        "price_is_estimated",
+        "price_max_mad_est",
+        "price_min_mad_est",
+        "source_ids",
+        "sources",
+        "subcategory",
+        "website",
+        "zone"
+      ],
+      "missing": {
+        "address": 787,
+        "category": 0,
+        "fee": 4941,
+        "id": 0,
+        "lat": 0,
+        "lon": 0,
+        "name": 0,
+        "name_ar": 4621,
+        "opening_hours": 4839,
+        "phone": 1951,
+        "price_is_estimated": 0,
+        "price_max_mad_est": 0,
+        "price_min_mad_est": 0,
+        "source_ids": 0,
+        "sources": 0,
+        "subcategory": 0,
+        "website": 3618,
+        "zone": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "address,category,fee,id,lat,lon,name,name_ar,opening_hours,phone,price_is_estimated,price_max_mad_est,price_min_mad_est,source_ids,sources,subcategory,website,zone": 4946
+      },
+      "replacement_characters": 3
+    },
+    "data/trails.json": {
+      "rows": 3,
+      "fields": [
+        "duration_min",
+        "id",
+        "poi_ids",
+        "story_fr",
+        "title",
+        "transport",
+        "zone"
+      ],
+      "missing": {
+        "duration_min": 0,
+        "id": 0,
+        "poi_ids": 0,
+        "story_fr": 0,
+        "title": 0,
+        "transport": 0,
+        "zone": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "duration_min,id,poi_ids,story_fr,title,transport,zone": 3
+      },
+      "replacement_characters": 0
+    },
+    "data/transit_stops.json": {
+      "rows": 101,
+      "fields": [
+        "lat",
+        "lon",
+        "name",
+        "type"
+      ],
+      "missing": {
+        "lat": 0,
+        "lon": 0,
+        "name": 0,
+        "type": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "lat,lon,name,type": 101
+      },
+      "replacement_characters": 0
+    },
+    "eval/results.csv": {
+      "rows": 120,
+      "fields": [
+        "constraint_ok",
+        "diversity",
+        "invented_pois",
+        "latency_ms",
+        "scenario_id",
+        "system",
+        "tier"
+      ],
+      "missing": {
+        "constraint_ok": 0,
+        "diversity": 0,
+        "invented_pois": 0,
+        "latency_ms": 0,
+        "scenario_id": 0,
+        "system": 0,
+        "tier": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "constraint_ok,diversity,invented_pois,latency_ms,scenario_id,system,tier": 120
+      },
+      "replacement_characters": 0
+    },
+    "eval/scenarios.json": {
+      "rows": 30,
+      "fields": [
+        "budget_mad",
+        "duration_min",
+        "expect_out_of_scope",
+        "free_text",
+        "halal_mode",
+        "id",
+        "language",
+        "lat",
+        "lon",
+        "tier",
+        "transport",
+        "zone"
+      ],
+      "missing": {
+        "budget_mad": 0,
+        "duration_min": 0,
+        "expect_out_of_scope": 28,
+        "free_text": 0,
+        "halal_mode": 0,
+        "id": 0,
+        "language": 0,
+        "lat": 0,
+        "lon": 0,
+        "tier": 0,
+        "transport": 0,
+        "zone": 0
+      },
+      "exact_duplicate_rows": 0,
+      "schema_shapes": {
+        "budget_mad,duration_min,free_text,halal_mode,id,language,lat,lon,tier,transport,zone": 28,
+        "budget_mad,duration_min,expect_out_of_scope,free_text,halal_mode,id,language,lat,lon,tier,transport,zone": 2
+      },
+      "replacement_characters": 0
+    }
+  },
+  "canonical_input": "data/casablanca_places.json and data/events.json",
+  "removed": {
+    "invalid_casablanca_places": 16,
+    "entity_duplicate": 2
+  },
+  "accepted": {
+    "casablanca_places": 4928,
+    "events": 6
+  },
+  "splits": {
+    "train": {
+      "place:accommodation": 290,
+      "place:restaurant": 1171,
+      "place:cafe": 1135,
+      "place:bar": 250,
+      "place:fast_food": 237,
+      "place:beach": 40,
+      "place:museum": 51,
+      "place:entertainment": 76,
+      "place:shopping": 84,
+      "place:attraction": 198,
+      "place:park": 382,
+      "place:nightclub": 29,
+      "event:expo": 3,
+      "event:concert": 2,
+      "event:theatre": 1
+    },
+    "validation": {
+      "place:accommodation": 36,
+      "place:restaurant": 153,
+      "place:bar": 31,
+      "place:fast_food": 25,
+      "place:museum": 6,
+      "place:entertainment": 9,
+      "place:shopping": 11,
+      "place:attraction": 25,
+      "place:cafe": 142,
+      "place:park": 47,
+      "place:beach": 5,
+      "place:nightclub": 4
+    },
+    "test": {
+      "place:accommodation": 35,
+      "place:restaurant": 148,
+      "place:cafe": 142,
+      "place:fast_food": 30,
+      "place:museum": 6,
+      "place:entertainment": 9,
+      "place:shopping": 10,
+      "place:attraction": 25,
+      "place:bar": 31,
+      "place:park": 48,
+      "place:beach": 4,
+      "place:nightclub": 3
+    }
+  },
+  "checks": "Strict types, Greater Casablanca bounds, nonnegative ordered prices, verified hours, known zone/category, entity-source and spatial trigram deduplication. Raw confidence scores are absent."
+}

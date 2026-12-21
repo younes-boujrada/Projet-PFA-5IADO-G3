@@ -1,0 +1,12 @@
+{
+  "version": "v1-ff5c0e8c266e",
+  "sha256": {
+    "casablanca_places.json": "ab6ea78b02975d6e349bc28b941ae1b5173b1ba5994042feefb9ec9c27689e81",
+    "events.json": "c1d646767def6fd3a4b65f7e8c3a83c31a20102fe0d2021cbfb1c9e1d9c9501a",
+    "quality_report.json": "dcaccd141c9a206a37e5132f02512b2def8145cad5928b9532d9053546f3808b",
+    "rejected_records.json": "0e472dfad3606a0af977630cbbab4c78b69308cc4422c675da968eb1508f7a19",
+    "test.jsonl": "a9ee01e6571052791714128837f1f8fa5b9aeab605cf53096bd24f420f7ba674",
+    "train.jsonl": "4c9363536a4c23b5487436147176ef793daca4a7d63534a3819d4df593ba7ac8",
+    "validation.jsonl": "c363790a3e4020c9b93f8986d2446f1a43298b99444488148f9058bda6f407bd"
+  }
+}

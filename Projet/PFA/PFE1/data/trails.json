@@ -1,0 +1,29 @@
+[
+  {
+    "id": "art_deco_gauthier",
+    "title": "Art Déco & Galeries (Gauthier)",
+    "zone": "Gauthier",
+    "duration_min": 180,
+    "transport": "foot",
+    "story_fr": "Architecture néo-mauresque et Art Déco des années 1920-1950 autour de la Place Mohammed V, Sacré-Coeur et Villa des Arts.",
+    "poi_ids": ["casa_04079", "casa_02248", "casa_01488", "casa_01533", "casa_01048"]
+  },
+  {
+    "id": "medina_hassan_ii",
+    "title": "Médina & Promenade Hassan II",
+    "zone": "Old Medina",
+    "duration_min": 180,
+    "transport": "foot",
+    "story_fr": "De Bab Marrakech à l'esplanade océanique de la Mosquée Hassan II, entre ruelles historiques et front de mer.",
+    "poi_ids": ["casa_00802", "casa_00229", "casa_04822", "casa_00068"]
+  },
+  {
+    "id": "habous_heritage",
+    "title": "Quartier Habous & Mémoire Plurielle",
+    "zone": "Habous",
+    "duration_min": 180,
+    "transport": "taxi",
+    "story_fr": "Arcades néo-traditionnelles du Habous, Palais Royal, parc l'Hermitage et Musée du Judaïsme marocain.",
+    "poi_ids": ["casa_01405", "casa_01456", "casa_00137", "casa_00143"]
+  }
+]

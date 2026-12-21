@@ -1,0 +1,608 @@
+[
+  {
+    "name": "Mers Sultan",
+    "type": "train",
+    "lat": 33.569746,
+    "lon": -7.608796
+  },
+  {
+    "name": "Facultés",
+    "type": "train",
+    "lat": 33.54127,
+    "lon": -7.649924
+  },
+  {
+    "name": "Boulevard Bahmad",
+    "type": "tram",
+    "lat": 33.594764,
+    "lon": -7.586443
+  },
+  {
+    "name": "Facultés Terminus",
+    "type": "tram",
+    "lat": 33.545812,
+    "lon": -7.657178
+  },
+  {
+    "name": "Ali Yata علي يعتة",
+    "type": "tram",
+    "lat": 33.591473,
+    "lon": -7.569957
+  },
+  {
+    "name": "Zenith",
+    "type": "tram",
+    "lat": 33.540737,
+    "lon": -7.642815
+  },
+  {
+    "name": "Bachkou",
+    "type": "tram",
+    "lat": 33.565237,
+    "lon": -7.626854
+  },
+  {
+    "name": "La Résistance",
+    "type": "tram",
+    "lat": 33.593449,
+    "lon": -7.603162
+  },
+  {
+    "name": "Sidi Abderrahmane",
+    "type": "tram",
+    "lat": 33.571956,
+    "lon": -7.669382
+  },
+  {
+    "name": "Gare Oasis",
+    "type": "tram",
+    "lat": 33.554127,
+    "lon": -7.631312
+  },
+  {
+    "name": "Anciens Abattoirs",
+    "type": "tram",
+    "lat": 33.590991,
+    "lon": -7.578581
+  },
+  {
+    "name": "Hay Raja",
+    "type": "tram",
+    "lat": 33.576682,
+    "lon": -7.548467
+  },
+  {
+    "name": "Faculté de Médecine",
+    "type": "tram",
+    "lat": 33.574927,
+    "lon": -7.625824
+  },
+  {
+    "name": "Mekka",
+    "type": "tram",
+    "lat": 33.557824,
+    "lon": -7.629831
+  },
+  {
+    "name": "Cité de l'Air",
+    "type": "tram",
+    "lat": 33.568223,
+    "lon": -7.664184
+  },
+  {
+    "name": "Littoral",
+    "type": "tram",
+    "lat": 33.580943,
+    "lon": -7.6748
+  },
+  {
+    "name": "Marche Central",
+    "type": "tram",
+    "lat": 33.5946,
+    "lon": -7.612611
+  },
+  {
+    "name": "Avenue Hassan II",
+    "type": "tram",
+    "lat": 33.584116,
+    "lon": -7.623041
+  },
+  {
+    "name": "Hay Hassani",
+    "type": "tram",
+    "lat": 33.576567,
+    "lon": -7.672926
+  },
+  {
+    "name": "Hay Mohammadi",
+    "type": "tram",
+    "lat": 33.585634,
+    "lon": -7.566729
+  },
+  {
+    "name": "Attacharouk",
+    "type": "tram",
+    "lat": 33.574056,
+    "lon": -7.52431
+  },
+  {
+    "name": "Casa Voyageurs",
+    "type": "tram",
+    "lat": 33.590358,
+    "lon": -7.591948
+  },
+  {
+    "name": "Grande Ceinture",
+    "type": "tram",
+    "lat": 33.590407,
+    "lon": -7.573765
+  },
+  {
+    "name": "Abdelmoumen",
+    "type": "tram",
+    "lat": 33.570553,
+    "lon": -7.625982
+  },
+  {
+    "name": "Place des Nations Unies",
+    "type": "tram",
+    "lat": 33.595121,
+    "lon": -7.618117
+  },
+  {
+    "name": "Panoramique",
+    "type": "tram",
+    "lat": 33.547167,
+    "lon": -7.631885
+  },
+  {
+    "name": "Ghandi",
+    "type": "tram",
+    "lat": 33.568775,
+    "lon": -7.644603
+  },
+  {
+    "name": "Forces Auxilliaires",
+    "type": "tram",
+    "lat": 33.574729,
+    "lon": -7.539451
+  },
+  {
+    "name": "Ain Diab Plage",
+    "type": "tram",
+    "lat": 33.587432,
+    "lon": -7.680807
+  },
+  {
+    "name": "Chouhada",
+    "type": "tram",
+    "lat": 33.588496,
+    "lon": -7.56777
+  },
+  {
+    "name": "Place Al Yassir",
+    "type": "tram",
+    "lat": 33.592909,
+    "lon": -7.59695
+  },
+  {
+    "name": "Ibn Tachfine",
+    "type": "tram",
+    "lat": 33.580794,
+    "lon": -7.563419
+  },
+  {
+    "name": "Mohamed Diouri",
+    "type": "tram",
+    "lat": 33.593722,
+    "lon": -7.607775
+  },
+  {
+    "name": "Okba Ibn Nafii",
+    "type": "tram",
+    "lat": 33.572911,
+    "lon": -7.532559
+  },
+  {
+    "name": "Place Mohammed V",
+    "type": "tram",
+    "lat": 33.589638,
+    "lon": -7.620009
+  },
+  {
+    "name": "Les Hôpitaux",
+    "type": "tram",
+    "lat": 33.580016,
+    "lon": -7.624839
+  },
+  {
+    "name": "Gare Casa Sud",
+    "type": "tram",
+    "lat": 33.541977,
+    "lon": -7.650645
+  },
+  {
+    "name": "Beauséjour",
+    "type": "tram",
+    "lat": 33.564339,
+    "lon": -7.64792
+  },
+  {
+    "name": "Riviera",
+    "type": "tram",
+    "lat": 33.570944,
+    "lon": -7.636355
+  },
+  {
+    "name": "Casa Port الدار البيضاء الميناء",
+    "type": "train",
+    "lat": 33.599382,
+    "lon": -7.612313
+  },
+  {
+    "name": "Abdellah Ben Cherif",
+    "type": "tram",
+    "lat": 33.565883,
+    "lon": -7.660293
+  },
+  {
+    "name": "Anfa Clubs",
+    "type": "tram",
+    "lat": 33.561279,
+    "lon": -7.653002
+  },
+  {
+    "name": "Place Financière",
+    "type": "tram",
+    "lat": 33.562315,
+    "lon": -7.660917
+  },
+  {
+    "name": "Anfa Park",
+    "type": "tram",
+    "lat": 33.559766,
+    "lon": -7.657472
+  },
+  {
+    "name": "Derb Ghalef درب غلف",
+    "type": "tram",
+    "lat": 33.570037,
+    "lon": -7.63167
+  },
+  {
+    "name": "2 Mars",
+    "type": "tram",
+    "lat": 33.569098,
+    "lon": -7.612706
+  },
+  {
+    "name": "Kissariat Hay Mohammadi",
+    "type": "tram",
+    "lat": 33.587099,
+    "lon": -7.563555
+  },
+  {
+    "name": "Derb Milan",
+    "type": "tram",
+    "lat": 33.571966,
+    "lon": -7.580742
+  },
+  {
+    "name": "Anoual",
+    "type": "tram",
+    "lat": 33.569421,
+    "lon": -7.624931
+  },
+  {
+    "name": "L'Hermitage",
+    "type": "tram",
+    "lat": 33.569196,
+    "lon": -7.617907
+  },
+  {
+    "name": "El Fida",
+    "type": "tram",
+    "lat": 33.566494,
+    "lon": -7.607259
+  },
+  {
+    "name": "Place Sraghna",
+    "type": "tram",
+    "lat": 33.569612,
+    "lon": -7.602143
+  },
+  {
+    "name": "Derb Sultan",
+    "type": "tram",
+    "lat": 33.572125,
+    "lon": -7.595833
+  },
+  {
+    "name": "Hay el Farah",
+    "type": "tram",
+    "lat": 33.57166,
+    "lon": -7.586345
+  },
+  {
+    "name": "Cimetière Achouhada",
+    "type": "tram",
+    "lat": 33.576575,
+    "lon": -7.574412
+  },
+  {
+    "name": "Hay Adil",
+    "type": "tram",
+    "lat": 33.579239,
+    "lon": -7.568144
+  },
+  {
+    "name": "Mdakra",
+    "type": "tram",
+    "lat": 33.581196,
+    "lon": -7.563404
+  },
+  {
+    "name": "Carrières Centrales",
+    "type": "tram",
+    "lat": 33.592731,
+    "lon": -7.564447
+  },
+  {
+    "name": "Dar Lamane",
+    "type": "tram",
+    "lat": 33.593776,
+    "lon": -7.557455
+  },
+  {
+    "name": "Al Wifaq",
+    "type": "tram",
+    "lat": 33.595709,
+    "lon": -7.537881
+  },
+  {
+    "name": "Al Aman",
+    "type": "tram",
+    "lat": 33.599192,
+    "lon": -7.532763
+  },
+  {
+    "name": "Préfecture d'Aïn-Sebaâ",
+    "type": "tram",
+    "lat": 33.60212,
+    "lon": -7.52993
+  },
+  {
+    "name": "Gare d'Aïn-Sebaâ",
+    "type": "tram",
+    "lat": 33.607424,
+    "lon": -7.524306
+  },
+  {
+    "name": "Al Laymoun",
+    "type": "tram",
+    "lat": 33.540095,
+    "lon": -7.66636
+  },
+  {
+    "name": "Lissasfa Terminus",
+    "type": "tram",
+    "lat": 33.535051,
+    "lon": -7.670077
+  },
+  {
+    "name": "Casa Port",
+    "type": "tram",
+    "lat": 33.598281,
+    "lon": -7.611946
+  },
+  {
+    "name": "Mohamed Smiha",
+    "type": "tram",
+    "lat": 33.593183,
+    "lon": -7.608704
+  },
+  {
+    "name": "Place de la Victoire",
+    "type": "tram",
+    "lat": 33.588338,
+    "lon": -7.608543
+  },
+  {
+    "name": "Zerktouni",
+    "type": "tram",
+    "lat": 33.584918,
+    "lon": -7.605946
+  },
+  {
+    "name": "Habous",
+    "type": "tram",
+    "lat": 33.57897,
+    "lon": -7.600729
+  },
+  {
+    "name": "Garage Allal",
+    "type": "tram",
+    "lat": 33.576005,
+    "lon": -7.599135
+  },
+  {
+    "name": "Derb Tolba",
+    "type": "tram",
+    "lat": 33.571209,
+    "lon": -7.596821
+  },
+  {
+    "name": "Abou Chouaib Doukkali",
+    "type": "tram",
+    "lat": 33.561777,
+    "lon": -7.594749
+  },
+  {
+    "name": "Derb Chorfa",
+    "type": "tram",
+    "lat": 33.566463,
+    "lon": -7.595604
+  },
+  {
+    "name": "Ifriquia",
+    "type": "tram",
+    "lat": 33.554975,
+    "lon": -7.592594
+  },
+  {
+    "name": "Dar Touzani",
+    "type": "tram",
+    "lat": 33.548927,
+    "lon": -7.586488
+  },
+  {
+    "name": "Mohammed VI",
+    "type": "tram",
+    "lat": 33.543577,
+    "lon": -7.580824
+  },
+  {
+    "name": "Essahraoui",
+    "type": "tram",
+    "lat": 33.555847,
+    "lon": -7.547638
+  },
+  {
+    "name": "Avenue du 10 Mars 1982",
+    "type": "tram",
+    "lat": 33.551886,
+    "lon": -7.550863
+  },
+  {
+    "name": "Hay El Wahda",
+    "type": "tram",
+    "lat": 33.544696,
+    "lon": -7.548892
+  },
+  {
+    "name": "Lalla Meriem",
+    "type": "tram",
+    "lat": 33.557045,
+    "lon": -7.558427
+  },
+  {
+    "name": "Jardin Alesco",
+    "type": "tram",
+    "lat": 33.550711,
+    "lon": -7.56882
+  },
+  {
+    "name": "Mohamed Joudar",
+    "type": "tram",
+    "lat": 33.568401,
+    "lon": -7.536243
+  },
+  {
+    "name": "La Gironde",
+    "type": "tram",
+    "lat": 33.58777,
+    "lon": -7.601212
+  },
+  {
+    "name": "Ifni",
+    "type": "tram",
+    "lat": 33.584767,
+    "lon": -7.598133
+  },
+  {
+    "name": "Aïn Borja",
+    "type": "tram",
+    "lat": 33.580367,
+    "lon": -7.591909
+  },
+  {
+    "name": "Gare Routière Ouled Ziane",
+    "type": "tram",
+    "lat": 33.576101,
+    "lon": -7.585892
+  },
+  {
+    "name": "Hay Tissir",
+    "type": "tram",
+    "lat": 33.572404,
+    "lon": -7.580577
+  },
+  {
+    "name": "Jardin Chtaiba",
+    "type": "tram",
+    "lat": 33.565306,
+    "lon": -7.570957
+  },
+  {
+    "name": "Nil",
+    "type": "tram",
+    "lat": 33.566555,
+    "lon": -7.564823
+  },
+  {
+    "name": "Hay Salama",
+    "type": "tram",
+    "lat": 33.568057,
+    "lon": -7.558767
+  },
+  {
+    "name": "Mohamed Bouziane",
+    "type": "tram",
+    "lat": 33.563879,
+    "lon": -7.554566
+  },
+  {
+    "name": "Hay El Falah",
+    "type": "tram",
+    "lat": 33.56324,
+    "lon": -7.547951
+  },
+  {
+    "name": "Faculté de Ben M'Sick",
+    "type": "tram",
+    "lat": 33.566079,
+    "lon": -7.543007
+  },
+  {
+    "name": "Moulay Rachid",
+    "type": "tram",
+    "lat": 33.571519,
+    "lon": -7.531283
+  },
+  {
+    "name": "Abdessalam Ennaciri",
+    "type": "tram",
+    "lat": 33.548374,
+    "lon": -7.572616
+  },
+  {
+    "name": "6 Novembre 1975",
+    "type": "tram",
+    "lat": 33.546416,
+    "lon": -7.575941
+  },
+  {
+    "name": "Technopark",
+    "type": "tram",
+    "lat": 33.544611,
+    "lon": -7.638096
+  },
+  {
+    "name": "Parc de la Ligue Arabe",
+    "type": "tram",
+    "lat": 33.588146,
+    "lon": -7.622042
+  },
+  {
+    "name": "Jabar Ibn Hayane",
+    "type": "tram",
+    "lat": 33.588824,
+    "lon": -7.60771
+  },
+  {
+    "name": "Aïn-Sebaâ",
+    "type": "train",
+    "lat": 33.608569,
+    "lon": -7.524147
+  }
+]

@@ -1,0 +1,14 @@
+**/node_modules
+frontend
+data
+docs
+assets
+eval
+*.zip
+*.pdf
+*.json
+*.xlsx
+*.csv
+**/__pycache__
+.env
+artifacts

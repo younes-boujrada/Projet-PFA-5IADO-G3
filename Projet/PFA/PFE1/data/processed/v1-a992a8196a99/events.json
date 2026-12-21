@@ -1,0 +1,56 @@
+[
+  {
+    "title": "EMEC Expo",
+    "category": "expo",
+    "date": "2026-12-03",
+    "end_date": "2026-12-05",
+    "location": "Foire Internationale de Casablanca",
+    "source": "Visit Casablanca",
+    "url": "https://visitcasablanca.ma/evenements/emec-expo-2026-casablanca/"
+  },
+  {
+    "title": "TUFAN Show",
+    "category": "concert",
+    "date": "2026-12-05",
+    "end_date": "2026-12-05",
+    "location": "Studio des Arts Vivants",
+    "source": "Guichet",
+    "url": "https://guichet.com/ma-fr/event/concerts/tufan-show-casablanca-6526"
+  },
+  {
+    "title": "Morocco Travel & Tourism Expo",
+    "category": "expo",
+    "date": "2026-12-08",
+    "end_date": "2026-12-10",
+    "location": "Foire Internationale de Casablanca",
+    "source": "Visit Casablanca",
+    "url": "https://visitcasablanca.ma/evenements/mottex-2026-a-casablanca-salon-du-tourisme-et-du-voyage/"
+  },
+  {
+    "title": "Toum Toum",
+    "category": "theatre",
+    "date": "2027-01-16",
+    "end_date": "2027-01-16",
+    "location": "Complexe Culturel Anfa",
+    "source": "Guichet",
+    "url": "https://guichet.com/ma-en/event/jeune-public/toum-toum-a-casablanca-6454"
+  },
+  {
+    "title": "Sergio Cortés — Michael Celebration",
+    "category": "concert",
+    "date": "2027-03-26",
+    "end_date": "2027-03-26",
+    "location": "Cinéma Mégarama",
+    "source": "Ticket.ma",
+    "url": "https://www.ticket.ma/ticket/spectacles/4181/sergio-cortes-michael-jackson-celebration-casablanca-2026"
+  },
+  {
+    "title": "Morocco SIEMA Expo",
+    "category": "expo",
+    "date": "2027-09-07",
+    "end_date": "2027-09-09",
+    "location": "AMDIE (OFEC), Casablanca",
+    "source": "Morocco SIEMA Expo",
+    "url": "https://www.siemamaroc.com/exhibition_details.html"
+  }
+]

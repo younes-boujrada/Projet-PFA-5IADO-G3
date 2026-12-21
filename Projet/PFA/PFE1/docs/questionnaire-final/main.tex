@@ -1,0 +1,217 @@
+﻿\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\IfFileExists{french.ldf}{\usepackage[french]{babel}}{}
+\usepackage[margin=2cm,top=2.4cm,bottom=2.2cm,headheight=15pt]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{amssymb,tabularx,booktabs,enumitem,fancyhdr,tikz,tcolorbox,pdfpages}
+\usepackage[hidelinks]{hyperref}
+\definecolor{navy}{HTML}{1F3864}
+\definecolor{lightnavy}{HTML}{E8EDF6}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.28}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small Questionnaire de fin de module}\rhead{\small Casa Fjib --- Sujet 32}
+\cfoot{\small\thepage}
+\newcommand{\partie}[2]{\begin{tcolorbox}[colback=navy,colframe=navy,coltext=white,arc=2pt,boxrule=0pt]\large\bfseries Partie #1 : #2\end{tcolorbox}}
+\newcommand{\q}[1]{\par\medskip{\bfseries\color{navy}#1}\par}
+\newcommand{\oui}{$\boxtimes$}\newcommand{\non}{$\square$}
+\newenvironment{fiche}{\par\tabularx{\linewidth}{@{}>{\bfseries\raggedright\arraybackslash}p{.31\linewidth}X@{}}\toprule}{\bottomrule\endtabularx\par}
+\begin{document}
+\begin{center}{\Large\bfseries\color{navy} Questionnaire PFA}\\[2pt]
+{\large Casa Fjib --- Explorer Casablanca et composer un itinéraire}\\
+Développement et déploiement d'applications intelligentes\end{center}
+\partie{0}{Identification du projet}
+\begin{fiche}
+Titre au cadrage & Sujet n°32 : Application de Navigation \& Recommandation Touristique Intelligente à Casablanca (CasaTrip).\\
+Groupe & Binôme PFA, sujet 32. Nom de l'application : Casa Fjib.\\
+Membre 1 & Boujrada Younes ; matricule à renseigner.\\
+Membre 2 & Maldani Mostafa ; matricule à renseigner.\\
+Membres 3 et 4 & Sans objet (binôme).\\
+Encadrant(e) & À renseigner.\\
+Date de remise & À confirmer.\\
+Créneau de présentation & Date et heure à confirmer.\\
+\end{fiche}
+\textbf{Domaine d'application}\\
+\oui{} Traitement du langage naturel \quad \oui{} Données tabulaires \quad \oui{} IA générative / agents\\
+\non{} Vision par ordinateur \quad \non{} Séries temporelles \quad \non{} Audio / parole comme domaine principal.
+
+\partie{1}{Cahier des charges}
+\q{1.1 Cahier des charges initial}
+\textbf{Objectif recopié du cahier des charges :} « Développer une application web mobile-first (CasaTrip) permettant d'explorer 13 quartiers de Casablanca, d'afficher ses points d'intérêt réels vérifiés (4 946 POI) sur une carte interactive et de générer automatiquement un itinéraire adapté aux contraintes de l'utilisateur. »
+
+Le document initial est reproduit intégralement en annexe, dans sa mise en page d'origine. Il détaille les fonctions retenues, les contraintes, le planning et les livrables.
+\q{1.2 Écarts avec la version finale}
+Le nom affiché est devenu Casa Fjib. L'interface utilise React et CSS. La carte affiche une sélection de marqueurs pour limiter la charge d'affichage. Le modèle interprète la demande ; un solveur sélectionne les étapes selon le temps et le budget. Cette séparation permet de contrôler les contraintes et de conserver un mode par règles lorsque le fournisseur d'IA est indisponible. Le banc d'évaluation est passé des 15 scénarios prévus à 30.
+
+\newpage
+\partie{2}{Problématique}
+\q{2.1 Problématique}
+\textbf{Formulation interrogative proposée, à harmoniser avec le rapport final :}
+Comment permettre à un visiteur de Casablanca de composer, à partir d'une demande en langage naturel, un circuit de lieux réels qui respecte son temps, son budget et ses envies ?
+
+\textbf{Passage recopié du rapport L2 :} « Demander trois heures à pied autour de la place Mohammed V, avec architecture Art déco, pause café et budget de 150 MAD. Résultat attendu : des étapes ordonnées, localisées et compatibles avec ces préférences. »
+\q{2.2 Justification et intérêt}
+Un visiteur peut trouver un musée, une plage ou un café sur une carte sans savoir si leur enchaînement tient dans une demi-journée. Casa Fjib rapproche les lieux, les temps de visite et les déplacements dans une même proposition. Un habitant peut aussi choisir directement un lieu et ouvrir les indications de marche. Les prix estimés et les horaires incertains doivent rester visibles pour permettre une décision éclairée.
+
+\partie{3}{Schéma synoptique}
+\q{3.1 Trajet de la donnée}
+\begin{center}\begin{tikzpicture}[box/.style={draw=navy,fill=lightnavy,rounded corners,align=center,text width=3.8cm,minimum height=1.05cm,font=\small},arr/.style={->,thick,draw=navy}]
+\node[box] (a) at (0,0) {1. OpenStreetMap\\Overture Places};
+\node[box] (b) at (5,0) {2. Nettoyage Python\\JSON et index spatial};
+\node[box] (c) at (10,0) {3. API FastAPI\\Intention et solveur};
+\node[box] (d) at (10,-2.1) {4. Routage\\OSRM ou estimation};
+\node[box] (e) at (5,-2.1) {5. React et Leaflet\\Visiteur};
+\node[box] (f) at (0,-2.1) {6. Évaluation\\30 cas, résultats CSV};
+\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);\draw[arr](d)--(e);
+\draw[arr](e.north east)--node[below,sloped,font=\scriptsize]{demande}(c.south west);
+\draw[arr,dashed](c.north) -- ++(0,.55) -| ([xshift=-1.7cm]f.west) |- (f.west);
+\end{tikzpicture}\end{center}
+\textbf{3.2 Contenu représenté.} \oui{} Sources, nettoyage, évaluation, modèle intégré en inférence, API et interface. \non{} Entraînement local. \non{} Hébergement cloud démontré. Le déploiement testé pour la démonstration est local.
+\q{3.3 Légende des blocs}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}\toprule
+\textbf{N°} & \textbf{Bloc / technologie} & \textbf{Rôle}\\\midrule
+1 & Overpass et Overture & Fournir noms, catégories, coordonnées et attributs disponibles.\\
+2 & Python, JSON, SciPy & Normaliser, fusionner les doublons et chercher des candidats proches.\\
+3 & FastAPI, Pydantic & Valider la demande, extraire les préférences et choisir des étapes.\\
+4 & OSRM, Haversine & Calculer le tracé ou estimer le trajet lorsque le routage échoue.\\
+5 & React, Vite, Leaflet & Recueillir la demande et afficher étapes et carte.\\
+6 & Banc Python & Interroger les variantes et comparer les résultats hors ligne.\\\bottomrule
+\end{tabularx}\normalsize
+
+\newpage
+\partie{4}{Description du jeu de données}
+\begin{fiche}
+Nom & \path{data/casablanca_places.json}, catalogue du Grand Casablanca.\\
+Sources & OpenStreetMap (API Overpass) et Overture Maps Foundation (thème Places).\\
+Licences documentées & ODbL pour OpenStreetMap ; CDLA-Permissive v2.0 pour les données Overture utilisées, selon \path{README_DATASET.md}.\\
+Type et effectif & 4\,946 lieux géolocalisés ; données structurées, numériques, catégorielles et textuelles sur 13 zones.\\
+Variables & 24 clés distinctes dans le JSON, dont identifiant, nom, catégorie, quartier, latitude, longitude, provenance et estimation tarifaire.\\
+Cible et classes & 12 catégories de lieux. Le système recommande des étapes sous contraintes ; il n'apprend pas une étiquette cible sur ce fichier.\\
+Répartition & Catalogue utilisé pour la recherche. Évaluation distincte sur 30 demandes. Aucun découpage entraînement/validation du catalogue.\\
+Taille sur disque & 3\,769\,048 octets pour le JSON utilisé, hors index vectoriel.\\
+Données personnelles & Aucun profil de visiteur dans ce catalogue. Certains lieux portent un nom et un téléphone de contact public susceptibles d'identifier un professionnel.\\
+\end{fiche}
+\q{4.1 Contenu et exemple}
+La collecte documentée date de novembre 2026. L'entrée \texttt{casa\_00001} décrit Citadines Almaz Casablanca, un hébergement de la zone Sidi Maarouf, aux coordonnées 33,509892 et $-7,676234$ degrés. La durée de visite est exprimée en minutes. La fourchette de 300 à 1\,500~MAD est une estimation par catégorie.
+\q{4.2 Prétraitement appliqué}
+Le pipeline élimine les entrées sans nom, sans coordonnées ou hors emprise. Il conserve les entrées Overture de confiance au moins égale à 0,5. Il regroupe les lieux de même catégorie distants d'au plus 150~m lorsque la similarité des noms normalisés atteint 0,82. Sur 5\,302 candidats, 356 doublons ont été fusionnés. Les coordonnées déterminent le quartier par proximité du centroïde. Les champs manquants, par exemple le téléphone ou les horaires, restent identifiables.
+\q{4.3 Qualité, biais et limites}
+Le catalogue compte 1\,486 restaurants et 1\,422 cafés, contre 63 musées et 49 plages. Une sélection par simple proximité favorise donc des catégories très représentées. Un centroïde peut aussi attribuer le mauvais quartier en bordure de zone. Le catalogue ne garantit ni l'ouverture d'un établissement au moment de la visite ni le prix payé sur place.
+
+\newpage
+\partie{5}{Ce que réalise l'application}
+\q{5.1 Résumé de l'application}
+Un visiteur saisit sa demande dans la barre de recherche.\\
+Il fixe sa durée, son budget, son point de départ et son transport.\\
+FastAPI valide les paramètres et extrait les préférences.\\
+La recherche spatiale identifie des lieux proches dans le catalogue.\\
+Le solveur sélectionne des étapes compatibles avec les contraintes.\\
+Le service de routage calcule ou estime les déplacements.\\
+La carte présente le circuit et la liste détaille les étapes.\\
+Le visiteur peut ajuster sa demande, remplacer un arrêt ou partager le circuit.
+\q{5.2 Fiche technique}
+\begin{fiche}
+Modèles & Gemini 2.5 Flash ou, selon la configuration, Llama 3.3 via Groq. Repli par règles ; recherche sémantique optionnelle avec MiniLM multilingue.\\
+Technologies & Python, FastAPI, Pydantic, SciPy ; JavaScript, React 18, Vite, CSS et Leaflet.\\
+Métriques & Respect des contraintes ou abstention attendue, diversité des catégories et latence. La pertinence touristique exige une vérification distincte.\\
+Résultats archivés & 30/30 pour le solveur avec et sans recherche sémantique ; 5/30 pour chacune des deux références simples. Médiane de 77,56~ms pour la variante sémantique du banc.\\
+Démonstration L2 & 31 tests passés. Sur e01, réponse en 3,255~s côté client, avec extraction par règles. Trois étapes et 140~min au total ; aucun café identifiable.\\
+Déploiement & Services locaux, API sur le port 8000 et interface sur 5173. Dockerfiles et Compose présents ; construction sur machine vierge à confirmer.\\
+Environnement & Exécution locale observée sous Windows sur CPU. Python et Node.js pour le développement. Aucun minimum de RAM mesuré ; aucun GPU requis pour la démonstration observée.\\
+\end{fiche}
+\q{5.3 Démonstration proposée pour la présentation}
+\begin{enumerate}[nosep]
+\item Rechercher une destination, par exemple la Corniche, et vérifier le repère sur la carte.
+\item Soumettre e01 (180 minutes, 150~MAD), comparer le budget et la durée au résultat, puis vérifier si les envies sont satisfaites.
+\item Choisir un autre lieu, comparer les indications de marche et ouvrir le QR de partage.
+\item Demander une réservation de vol vers Marrakech et montrer le refus hors périmètre.
+\end{enumerate}
+
+\newpage
+\partie{6}{Liens à remettre}
+\begin{fiche}
+Dépôt GitHub & URL publique à fournir.\\
+Branche ou tag à évaluer & Référence finale à confirmer par le binôme.\\
+Drive public des vidéos & URL à fournir et lecture à vérifier.\\
+Drive de démonstration & URL du dossier de démonstration à fournir.\\
+Drive des exécutables & Lien à fournir si un exécutable est livré ; sinon préciser le mode de lancement depuis les sources.\\
+Installation & Procédure locale dans \path{README.md}. Lien permanent vers la version évaluée à ajouter.\\
+Rapport & Rapport L2 disponible dans \path{docs/compte-rendu-semaine2.pdf}. Lien public du rapport demandé à ajouter.\\
+Présentation & Lien public du support de soutenance à ajouter.\\
+\end{fiche}
+\q{Vérifications avant remise}
+\begin{itemize}[nosep,label=$\square$]
+\item Tester chaque URL publique en navigation privée.
+\item Vérifier le README de la branche ou du tag remis.
+\item Vérifier que le dépôt public contient sources, dépendances et documentation des données. Ces éléments sont présents dans la copie locale.
+\item Lire les vidéos intégralement et vérifier l'image et le son.
+\item Relancer la démonstration depuis le dossier partagé sur une autre machine.
+\end{itemize}
+\partie{7}{Bilan de l'expérience}
+\q{7.1 Atteinte des objectifs}
+\begin{tabularx}{\linewidth}{@{}Xccc@{}}\toprule
+\textbf{Objectif du cahier des charges} & \textbf{Atteint} & \textbf{Partiel} & \textbf{Non atteint}\\\midrule
+Catalogue réel couvrant 13 zones & \oui & \non & \non\\
+Carte, filtres et regroupement en clusters & \non & \oui & \non\\
+Fiches avec coordonnées et attributs complets & \non & \oui & \non\\
+Itinéraire respectant budget, durée et envies & \non & \oui & \non\\
+Tracé avec repli si le routage est indisponible & \oui & \non & \non\\\bottomrule
+\end{tabularx}
+\q{7.2 Répartition du travail}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
+\textbf{Membre} & \textbf{Responsabilités documentées au cadrage} & \textbf{Part}\\\midrule
+Boujrada Younes & Données, nettoyage, interface React, carte et filtres. & À valider\\
+Maldani Mostafa & API, agent, recherche de lieux, routage et tests. & À valider\\\bottomrule
+\end{tabularx}
+
+\newpage
+\partie{7}{Bilan de l'expérience (suite)}
+\q{7.3 Difficultés rencontrées et solutions}
+Des lieux figuraient dans les deux sources sous des graphies différentes. La fusion combine nom, distance et catégorie. Un autre défaut faisait réapparaître le même trajet après un changement de destination. La sélection conserve désormais l'identifiant du lieu et efface l'ancien circuit. Trois destinations distinctes ont servi à vérifier la correction.
+\q{7.4 Ce qui a bien fonctionné}
+Le même jeu de 30 demandes permet de comparer les quatre variantes à contraintes identiques. Les identifiants de lieux relient les réponses de l'API à des fiches vérifiables dans le catalogue ; ils ont aussi permis de contrôler que le lieu sélectionné figurait bien dans le circuit.
+\q{7.5 Compétences acquises}
+Compétences mobilisées à illustrer à l'oral : rapprocher deux sources géographiques, concevoir un contrat d'API, représenter un trajet avec Leaflet et comparer des résultats mesurés. Le cas e01 donne un exemple concret pour expliquer la différence entre respect des contraintes et satisfaction du visiteur.
+\q{7.6 Limites et améliorations}
+Annoter les demandes par envie attendue (café, Art déco, plage), puis mesurer la proportion de circuits qui les couvrent. Ajouter une vérification de la fraîcheur des horaires et tracer les replis de routage. Refaire une mesure avec les services externes actifs pour quantifier la latence réellement perçue.
+\q{7.7 Si le projet était à recommencer}
+Définir dès le cadrage deux critères de réussite pour chaque scénario : faisabilité du circuit et pertinence de ses étapes. Conserver pour chaque démonstration la version du code, les paramètres, la réponse et une capture.
+\q{7.8 Auto-évaluation du binôme}
+Échelle de 1 (très faible) à 5 (excellent). Les appréciations personnelles sont à arrêter ensemble avant signature.
+\par\noindent\begin{tabularx}{\linewidth}{@{}Xccccc@{}}\toprule
+\textbf{Critère} & \textbf{1}&\textbf{2}&\textbf{3}&\textbf{4}&\textbf{5}\\\midrule
+Qualité technique & \non&\non&\non&\non&\non\\
+Qualité des données et de l'évaluation & \non&\non&\non&\non&\non\\
+Travail d'équipe & \non&\non&\non&\non&\non\\
+Respect des délais & \non&\non&\non&\non&\non\\
+Satisfaction globale & \non&\non&\non&\non&\non\\\bottomrule
+\end{tabularx}
+\q{7.9 Commentaires libres}
+Observation pour la soutenance : montrer un circuit qui respecte les limites chiffrées mais manque une envie permet d'expliquer précisément ce que valide le banc d'essai.
+
+\newpage
+\partie{8}{Déclaration}
+\q{8.1 Sources et outils d'IA générative utilisés}
+\textbf{Données et résultats.} OpenStreetMap et Overture Maps alimentent le catalogue. Les effectifs et la taille ont été relevés dans le JSON du projet. Les scores proviennent de \path{eval/results.csv} ; les mesures locales et les tests sont documentés dans le rapport L2 et ses pièces justificatives.
+
+\textbf{Application.} L'agent peut faire appel à Gemini ou à Llama via Groq pour interpréter une demande. Le mode observé sur la démonstration e01 est le repli par règles. Les lieux retournés portent des identifiants du catalogue.
+
+\textbf{Assistance au développement et à la rédaction.} OpenAI Codex a été utilisé pour modifier l'interface, corriger la navigation et l'agenda, exécuter des vérifications et préparer les documents LaTeX. Pour ce questionnaire, les champs techniques ont été confrontés au cahier initial, au code, au catalogue et aux résultats archivés. Le binôme doit compléter cette déclaration pour tout autre outil utilisé et valider le contenu avant remise.
+
+\vspace{1em}
+\non{} Nous certifions que les informations de ce questionnaire sont exactes et que le travail présenté est celui de notre groupe.
+
+\vspace{1em}
+\begin{fiche}
+Date & \dotfill\\[6pt]
+Nom du représentant & \dotfill\\[6pt]
+Signature & \dotfill\\[12pt]
+\end{fiche}
+\medskip
+\textbf{Annexe à la rubrique 1.1.} La page suivante reproduit le cahier des charges initial du sujet 32.
+\includepdf[pages=-]{cahier-original.pdf}
+\end{document}
+
