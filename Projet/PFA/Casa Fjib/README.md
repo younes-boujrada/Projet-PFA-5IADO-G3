@@ -48,8 +48,9 @@ Full guide with Windows/macOS/Linux commands, phone/LAN access, offline notes an
    ```
 4. **First start needs internet once** (Hugging Face downloads two embedding models: ~470 MB + ~90 MB; they warm up in the background – `/health` answers immediately). Afterwards it runs offline with lexical/rule fallbacks. No API keys are required: without `GEMINI_API_KEY`/`GROQ_API_KEY` intent extraction uses the deterministic rule fallback and the assistant degrades to BM25 + extractive answers.
 5. **On a phone / another device on the same Wi-Fi:** `npm run dev -- --host 0.0.0.0`, then open `http://<PC-IP>:5173`. Browsers only allow geolocation on `localhost`/HTTPS, so over plain LAN HTTP "Créer un itinéraire" falls back to the zone centre with a notice; the itinerary is still generated.
-6. **Docker alternative:** `cp .env.example .env && docker compose up --build` → `http://localhost:5173`.
-7. **Verify:** `python -m pytest -q` (63 tests) and `python eval/run_eval.py`.
+6. **Precise location on a laptop/desktop ("📍 Utiliser ma position actuelle"):** needs the OS location service enabled (Windows: Settings → Privacy & security → Location → *Location services* + *Let desktop apps access your location*) in addition to the browser's site permission. Without it Chrome may return a coarse network fix (±5–50 km) or time out; the app now shows the accuracy, draws the uncertainty circle and retries a coarse request. Diagnosis, evidence and fix: [`docs/GEOLOCATION_DIAGNOSTIC.md`](docs/GEOLOCATION_DIAGNOSTIC.md).
+7. **Docker alternative:** `cp .env.example .env && docker compose up --build` → `http://localhost:5173`.
+8. **Verify:** `python -m pytest -q` (63 tests), `cd frontend && npm test` (13 tests) and `python eval/run_eval.py`.
 
 ## Models Used
 

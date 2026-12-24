@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { COARSE_ACCURACY_M } from './geolocation';
 
 const CAT_COLORS = {
   museum: '#7c3aed',
@@ -19,9 +20,11 @@ const CAT_COLORS = {
 
 const center = {lat:33.5883, lon:-7.6114};
 const empty = [];
+// Never draw an absurdly large uncertainty circle (a 5000 km fix would zoom out to the world).
+const MAX_ACCURACY_RADIUS_M = 100000;
 export const hasPin = p => Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat)<=90 && Math.abs(p.lon)<=180;
 
-export default function MapView({ origin=center, onOriginPick, selected, onPlacePick, pois=empty, itinerary,
+export default function MapView({ origin=center, originAccuracy=null, onOriginPick, selected, onPlacePick, pois=empty, itinerary,
   results, activeId, onResultPick }) {
   const pins = useRef(new Map());
   const onPin = useRef(onResultPick);
@@ -31,6 +34,7 @@ export default function MapView({ origin=center, onOriginPick, selected, onPlace
   const layerPois = useRef(null);
   const layerRoute = useRef(null);
   const originMarker = useRef(null);
+  const accuracyCircle = useRef(null);
 
   const pickOrigin = useRef(onOriginPick);
   pickOrigin.current = onOriginPick;
@@ -63,8 +67,31 @@ export default function MapView({ origin=center, onOriginPick, selected, onPlace
   }, []);
 
   useEffect(() => {
-    if (!mapRef.current || results) return;
-    if (originMarker.current) originMarker.current.remove();
+    if (!mapRef.current) return;
+    accuracyCircle.current?.remove();
+    accuracyCircle.current = null;
+    originMarker.current?.remove();
+    originMarker.current = null;
+    if (results) return;
+
+    const map = mapRef.current;
+    const reported = Number(originAccuracy);
+    const accuracy = Number.isFinite(reported) && reported > 0 ? Math.min(reported, MAX_ACCURACY_RADIUS_M) : null;
+    if (accuracy) {
+      // Show the uncertainty radius: a 5 km circle reads as "somewhere in this area",
+      // unlike a single dot that looks like an exact position.
+      accuracyCircle.current = L.circle([origin.lat, origin.lon], {
+        radius: accuracy,
+        color: '#2563eb',
+        weight: 1,
+        opacity: 0.7,
+        dashArray: '6, 6',
+        fillColor: '#3b82f6',
+        fillOpacity: 0.08,
+        interactive: false,
+      }).addTo(map);
+    }
+
     originMarker.current = L.circleMarker([origin.lat, origin.lon], {
       radius: 8,
       color: '#0f3460',
@@ -72,11 +99,19 @@ export default function MapView({ origin=center, onOriginPick, selected, onPlace
       fillOpacity: 0.9,
       weight: 3,
     })
-      .bindPopup('Point de départ (cliquez sur la carte pour déplacer)')
-      .addTo(mapRef.current);
+      .bindPopup(accuracy && accuracy > COARSE_ACCURACY_M
+        ? 'Point de départ approximatif (cliquez sur la carte pour le déplacer)'
+        : 'Point de départ (cliquez sur la carte pour déplacer)')
+      .addTo(map);
+
     // Follow the start point (e.g. after geolocation) so it is not off-screen.
-    mapRef.current.setView([origin.lat, origin.lon], Math.max(mapRef.current.getZoom(), 14));
-  }, [origin]);
+    // For a coarse network fix, frame the whole uncertainty circle so the user sees it.
+    if (accuracy && accuracy > COARSE_ACCURACY_M && accuracyCircle.current) {
+      map.fitBounds(accuracyCircle.current.getBounds(), { padding: [24, 24], maxZoom: 14 });
+    } else {
+      map.setView([origin.lat, origin.lon], Math.max(map.getZoom(), 14));
+    }
+  }, [origin, originAccuracy, results]);
 
   useEffect(() => {
     if (!layerPois.current) return;

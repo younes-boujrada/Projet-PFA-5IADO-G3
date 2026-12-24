@@ -1,6 +1,7 @@
 import Home from './Home';
 import Assistant from './Assistant';
 import { eventDate } from './eventDate';
+import { locationSuccessMessage, requestPosition } from './geolocation';
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import MapView from './MapView';
@@ -110,7 +111,10 @@ export default function App() {
     setActiveSection(filter.section || '');
     setMealTime(filter.meal || '');
     setZoneFilter(filter.zone || '');
-    if (ZONE_CENTROIDS[filter.zone]) setOrigin(ZONE_CENTROIDS[filter.zone]);
+    if (ZONE_CENTROIDS[filter.zone]) {
+      setOrigin(ZONE_CENTROIDS[filter.zone]);
+      setOriginAccuracy(null);
+    }
     location.hash = 'planner';
     setPlanner(true);
     window.scrollTo({top:0,behavior:'instant'});
@@ -123,6 +127,8 @@ export default function App() {
   const [eventsData, setEventsData] = useState(null);
 
   const [origin, setOrigin] = useState({ lat: 33.5883, lon: -7.6114 });
+  // Accuracy (metres) of the last geolocation fix; null when the origin was picked manually.
+  const [originAccuracy, setOriginAccuracy] = useState(null);
   // geolocation: idle -> locating -> granted | denied | unavailable | outside
   const [geoStatus, setGeoStatus] = useState('idle');
   const [planNotice, setPlanNotice] = useState(null);
@@ -232,51 +238,33 @@ export default function App() {
     rec.start();
   };
 
-  // Ask the browser for the user's current position. Always resolves (never rejects) with
-  // { point, status }: point is a Casablanca coordinate, or null when denied/unavailable/outside.
-  const requestLocation = () => new Promise((resolve) => {
+  // Ask the browser for the user's current position (precise, then coarse fallback).
+  // Always resolves (never rejects) with { point, status, accuracy }: point is a
+  // Casablanca coordinate, or null when denied/unavailable/outside.
+  const requestLocation = async () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setGeoStatus('unavailable');
-      resolve({ point: null, status: 'unavailable' });
-      return;
+      return { point: null, status: 'unavailable', accuracy: null };
     }
     setGeoStatus('locating');
-    let settled = false;
-    const finish = (point, status) => {
-      if (settled) return;
-      settled = true;
-      resolve({ point, status });
-    };
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const point = { lat: Number(pos.coords.latitude.toFixed(6)), lon: Number(pos.coords.longitude.toFixed(6)) };
-        if (distanceKm(point, CASA_CENTER) > CASA_RADIUS_KM) {
-          setGeoStatus('outside');
-          finish(null, 'outside');
-          return;
-        }
-        setOrigin(point);
-        setGeoStatus('granted');
-        finish(point, 'granted');
-      },
-      (err) => {
-        const status = err?.code === 1 ? 'denied' : 'unavailable';
-        setGeoStatus(status);
-        finish(null, status);
-      },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
-    );
-    // Some browsers never fire a callback if the permission prompt is ignored.
-    window.setTimeout(() => {
-      if (settled) return;
-      setGeoStatus((s) => (s === 'locating' ? 'unavailable' : s));
-      finish(null, 'unavailable');
-    }, 9000);
-  });
+    const result = await requestPosition(navigator.geolocation);
+    if (result.status === 'granted' && result.point) {
+      if (distanceKm(result.point, CASA_CENTER) > CASA_RADIUS_KM) {
+        setGeoStatus('outside');
+        return { ...result, point: null, status: 'outside' };
+      }
+      setOrigin(result.point);
+      setOriginAccuracy(result.accuracy);
+      setGeoStatus('granted');
+      return result;
+    }
+    setGeoStatus(result.status);
+    return result;
+  };
 
   const GEO_MESSAGES = {
-    denied: 'Localisation refusée par le navigateur. Choisissez un quartier ou cliquez sur la carte pour placer votre point de départ.',
-    unavailable: 'Position indisponible. Choisissez un quartier ou cliquez sur la carte pour placer votre point de départ.',
+    denied: 'Localisation refusée par le navigateur. Autorisez la position pour ce site (icône dans la barre d’adresse), ou choisissez un quartier / cliquez sur la carte pour placer votre point de départ.',
+    unavailable: 'Position indisponible : les services de localisation de l’appareil sont peut-être désactivés. Choisissez un quartier ou cliquez sur la carte pour placer votre point de départ.',
     outside: 'Vous semblez être hors de Casablanca : itinéraire calculé depuis le centre-ville.',
   };
 
@@ -448,11 +436,14 @@ export default function App() {
     setTransport(nextTransport);
 
     // Browser permission prompt happens here (user gesture), then the itinerary is built.
-    const { point: located, status } = await requestLocation();
+    const { point: located, status, accuracy } = await requestLocation();
     if (!located) {
       const fallback = chosenZone ? ZONE_CENTROIDS[chosenZone] : CASA_CENTER;
       setOrigin(fallback);
+      setOriginAccuracy(null);
       setPlanNotice(GEO_MESSAGES[status] || 'Localisation indisponible : itinéraire calculé depuis le centre de Casablanca.');
+    } else {
+      setPlanNotice(locationSuccessMessage(accuracy));
     }
 
     await runItinerary({
@@ -524,7 +515,11 @@ export default function App() {
             clearSelection();
             setDiscovery({...discovery, place: undefined});
             setZoneFilter(z);
-            if (ZONE_CENTROIDS[z]) setOrigin(ZONE_CENTROIDS[z]);
+            setPlanNotice(null);
+            if (ZONE_CENTROIDS[z]) {
+              setOrigin(ZONE_CENTROIDS[z]);
+              setOriginAccuracy(null);
+            }
           }}
         >
           <option value="">Tous les quartiers (13 zones)</option>
@@ -567,14 +562,6 @@ export default function App() {
           )}
 
           <form onSubmit={handleSubmit} className="planner-form">
-            {(geoStatus === 'locating' || (loading && !itinerary)) && (
-              <div className="notice-card plan-progress" role="status" aria-live="polite">
-                {geoStatus === 'locating'
-                  ? '📍 Localisation en cours… autorisez l’accès à votre position.'
-                  : '🧭 Création de votre itinéraire…'}
-              </div>
-            )}
-            {planNotice && <div className="notice-card" role="status">{planNotice}</div>}
             {trails.length > 0 && (
               <label>
                 Parcours thématique rapide
@@ -655,12 +642,26 @@ export default function App() {
               className="locate-btn"
               disabled={geoStatus === 'locating'}
               onClick={async () => {
-                const { point, status } = await useMyLocation();
+                setPlanNotice(null);
+                const { point, status, accuracy } = await useMyLocation();
                 if (!point) setPlanNotice(GEO_MESSAGES[status] || 'Localisation indisponible.');
+                else setPlanNotice(locationSuccessMessage(accuracy));
               }}
             >
               {geoStatus === 'locating' ? '📍 Localisation…' : '📍 Utiliser ma position actuelle'}
             </button>
+            {/* Feedback sits right under the locate button so a click never looks inert. */}
+            {geoStatus === 'locating' && (
+              <div className="notice-card plan-progress" role="status" aria-live="polite">
+                📍 Localisation en cours… autorisez l’accès à votre position (cela peut prendre quelques secondes).
+              </div>
+            )}
+            {planNotice && <div className="notice-card" role="status" aria-live="polite">{planNotice}</div>}
+            {loading && !itinerary && (
+              <div className="notice-card plan-progress" role="status" aria-live="polite">
+                🧭 Création de votre itinéraire…
+              </div>
+            )}
 
             <label>
               Vos envies (FR / AR / EN / Darija)
@@ -776,7 +777,7 @@ export default function App() {
         </aside>
 
         <section className="map-pane">
-          <MapView origin={origin} onOriginPick={point => {clearRoute(); setOrigin(point);}} selected={selected} onPlacePick={choosePlace} pois={pois} itinerary={itinerary} />
+          <MapView origin={origin} originAccuracy={originAccuracy} onOriginPick={point => {clearRoute(); setOrigin(point); setOriginAccuracy(null); setPlanNotice(null);}} selected={selected} onPlacePick={choosePlace} pois={pois} itinerary={itinerary} />
         </section>
       </main>
     </div></>
