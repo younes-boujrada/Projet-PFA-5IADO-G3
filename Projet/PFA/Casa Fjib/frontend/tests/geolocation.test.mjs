@@ -29,6 +29,8 @@ test('coarse fix explains the approximation', () => {
   const msg = locationSuccessMessage(COARSE_ACCURACY_M + 3000);
   assert.match(msg, /Position approximative/);
   assert.match(msg, /±5 km/);
+  assert.match(msg, /réseau \(IP\)/);
+  assert.match(msg, /Wi-Fi ou GPS requis/);
 });
 
 test('missing accuracy still confirms the position', () => {

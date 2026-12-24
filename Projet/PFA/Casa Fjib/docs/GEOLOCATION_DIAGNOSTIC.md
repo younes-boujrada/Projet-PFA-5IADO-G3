@@ -2,9 +2,9 @@
 
 **Symptom:** in the planner (`http://localhost:5173/#planner`), clicking **“📍 Utiliser ma position actuelle”** flashes “📍 Localisation…” briefly and returns to its normal label. No message appears, the map barely moves, and the click looks like a no-op.
 
-**Verdict:** the click was **not** broken. On this PC, Chrome was succeeding with a **coarse network location** (5 km accuracy at the time of the test), and the app silently updated the start point near central Casablanca without telling the user. **Precise** geolocation is blocked by Windows itself (`ConsentStore\location` = `Deny`), not by the app.
+**Verdict:** the click was **not** broken. On this PC, Chrome was succeeding with a **coarse network location** (5 km accuracy at the time of the test), and the app silently updated the start point near central Casablanca without telling the user. **Precise** geolocation was blocked by Windows itself (`ConsentStore\location` = `Deny`), not by the app.
 
-Fixed on the app side; the Windows setting must be changed by an administrator for precise positioning.
+Fixed on the app side. The Windows location switch was enabled on 2026-12-24 with the owner's consent; this turned out to be a **wired desktop without Wi-Fi/GPS**, where Windows' own location provider reports an **IP-based ±5 km fix**, so street-level accuracy is a hardware limit here (see §4). Use a device with Wi-Fi/GPS, or pick a quartier / click the map, for an exact start point.
 
 ---
 
@@ -27,6 +27,8 @@ Diagnosed on 2026-12-21 → 2026-12-24 on Windows 11 Pro (10.0.26300, AMD64) wit
 | Automated fresh Chrome profile (CDP grant, no OS location) | `getCurrentPosition` failed with `code 3` (TIMEOUT) after 8 s, 20 s and 30 s for both high and low accuracy — Chrome never got an OS fix |
 
 Observed click, before the fix: the button text went `📍 Localisation…` → `📍 Utiliser ma position actuelle` within ~0.1–2.5 s, an origin circle marker appeared, the map panned/zoomed slightly (~28 px), and **zero `.notice-card` messages were rendered**.
+
+**After enabling Windows location (2026-12-24):** `HKLM\...\location` and `HKLM\...\location\NonPackaged` are now `Allow`, `lfsvc` is Running, HKCU `location` and `NonPackaged` were already `Allow`. This desktop has no Wi-Fi radio (`Get-NetAdapter`: Realtek Ethernet + Hyper-V only; `wlansvc` stopped), and Windows' own `Windows.Devices.Geolocation.Geolocator` then returned `lat=33.5922, lon=-7.6184, Accuracy=5000 m, PositionSource=IPAddress` in ~50 ms — the OS itself only has an IP fix here. Chrome returns the same `accuracy=5000` fix in the existing profile, while a fresh Chrome profile still times out on both attempts. See §4.
 
 ### Why Chrome behaves this way
 
@@ -54,7 +56,7 @@ Two independent problems lined up:
 - Keeps the reported **accuracy in metres** and rounds coordinates to 6 decimals.
 - `locationSuccessMessage(accuracy)`:
   - precise (≤ 2 km): `📍 Position trouvée (±30 m). Point de départ mis à jour.`
-  - coarse (> 2 km): `📍 Position approximative (±5 km) : le navigateur utilise une localisation réseau, pas votre position exacte. Activez la localisation de l’appareil pour plus de précision, ou choisissez un quartier / cliquez sur la carte.`
+  - coarse (> 2 km): `📍 Position approximative (±5 km) : le navigateur utilise une localisation réseau (IP), pas votre position exacte. Activez la localisation de l’appareil (Wi-Fi ou GPS requis) pour plus de précision, ou choisissez un quartier / cliquez sur la carte.`
 
 ### `frontend/src/App.jsx`
 
@@ -87,16 +89,26 @@ On the same machine where the bug was reported (coarse 5 km fix):
 - clicking the map clears the notice and the circle and moves the origin dot;
 - `npm test` → 13/13, `npm run build` → OK.
 
-## 4. How to get precise geolocation on this PC (requires admin/owner)
+## 4. Windows location settings (enabled on this PC on 2026-12-24)
 
-Precise positioning cannot be unlocked from JavaScript; the browser inherits it from Windows. On this machine the HKLM master switch is `Deny`, so Chrome is not allowed to use the Windows Location Service.
+Precise positioning cannot be unlocked from JavaScript; the browser inherits it from Windows. At diagnosis the HKLM master switch was `Deny`. With the owner's consent it was set to `Allow` on 2026-12-24 (plus `HKLM\...\location\NonPackaged = Allow`) and `lfsvc` was restarted. **The app needs no further permission changes.**
+
+### Result on this PC: OS permission fixed, hardware still limits accuracy
+
+- The PC is a wired desktop: `Get-NetAdapter` lists only the Realtek Ethernet controller and Hyper-V virtual adapters (`vEthernet`); `wlansvc` (Wireless AutoConfig) is not running. There is no Wi-Fi or GPS radio.
+- Windows' own provider (`Windows.Devices.Geolocation.Geolocator` from PowerShell) returned in 49–57 ms:
+  `lat=33.5922, lon=-7.6184, Accuracy=5000 m, PositionSource=IPAddress`.
+- Chrome in the existing profile returns the same `33.5922, -7.6184` at `accuracy=5000`; a fresh Chrome profile with site permission granted still times out (`code 3`) after 12 s on both high and low accuracy.
+- So the Windows setting is now correct, but the only source available to Windows on this PC is **IP geolocation**, which is inherently city-level (~5 km). No further registry setting can make a wired desktop without a radio report a street address; street-level accuracy requires a device that can see Wi-Fi networks or GPS satellites.
+
+### Steps (used here / to repeat on another Windows PC)
 
 1. **Settings → Privacy & security → Location**
    - Turn on **Location services**.
    - Turn on **Let apps access your location**.
    - Turn on **Let desktop apps access your location** (Windows 11); make sure Chrome/Edge is not blocked.
-2. If the toggle is greyed out or policed by an organisation, an administrator must clear the policy behind `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location`.
-3. Check in an **elevated** PowerShell (expected: `Allow`, `Allow`/not denied, service running):
+2. If the toggle is greyed out or policed by an organisation, an administrator must clear the policy behind `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location` (and check `HKLM\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors\DisableLocation`).
+3. Check in an **elevated** PowerShell (expected: `Allow`, `Allow`, service running):
 
    ```powershell
    Get-Service lfsvc
@@ -104,19 +116,17 @@ Precise positioning cannot be unlocked from JavaScript; the browser inherits it 
    (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\NonPackaged' -ErrorAction SilentlyContinue).Value
    ```
 
-   If the Settings toggle does not stick, the equivalent elevated commands are:
+   Commands run on this PC (elevated; previous value `Deny` was recorded):
 
    ```powershell
    $loc = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'
    Set-ItemProperty -Path $loc -Name Value -Value Allow
    Set-ItemProperty -Path "$loc\NonPackaged" -Name Value -Value Allow
-   Set-Service lfsvc -StartupType Automatic
-   Start-Service lfsvc
+   Restart-Service lfsvc
    ```
 
-   (Back up/note the previous values first; a sign-out or reboot may be needed.)
 4. In Chrome, reload `http://localhost:5173/#planner` and allow location for the site when prompted (padlock icon in the address bar → Location → Allow). Since Chrome 144, Windows may also show its own system dialog the first time — choose **Allow**.
-5. Sanity check: the app should now show `📍 Position trouvée (±X m)` with a small circle (tens–hundreds of metres), and **Google Maps** should place you at your real street.
+5. Sanity check: on a device with Wi-Fi/GPS the app shows `📍 Position trouvée (±X m)` with a small circle (tens–hundreds of metres). On this wired PC it still shows `Position approximative (±5 km)` and frames the 5 km circle. To see what Windows can do on a machine, query `Geolocator`: `PositionSource=IPAddress` means no precise source is available.
 
 ## 5. Workarounds when precise location is not available
 

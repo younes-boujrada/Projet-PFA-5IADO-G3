@@ -26,7 +26,7 @@ export function formatAccuracy(meters) {
 export function locationSuccessMessage(accuracy) {
   const label = formatAccuracy(accuracy);
   if (Number.isFinite(accuracy) && accuracy > COARSE_ACCURACY_M) {
-    return `📍 Position approximative (${label}) : le navigateur utilise une localisation réseau, pas votre position exacte. Activez la localisation de l’appareil pour plus de précision, ou choisissez un quartier / cliquez sur la carte.`;
+    return `📍 Position approximative (${label}) : le navigateur utilise une localisation réseau (IP), pas votre position exacte. Activez la localisation de l’appareil (Wi-Fi ou GPS requis) pour plus de précision, ou choisissez un quartier / cliquez sur la carte.`;
   }
   return `📍 Position trouvée${label ? ` (${label})` : ''}. Point de départ mis à jour.`;
 }
