@@ -19,10 +19,12 @@ from scipy.spatial import cKDTree
 from backend.assistant import Question, recommend
 from backend.llm_client import build_why_stop, extract_intent
 from backend.schemas import (
+    DirectRouteRequest,
     ErrorResponse,
     FeedbackRequest,
     ItineraryRequest,
     ItineraryResponse,
+    LanguageType,
     POIStop,
     POISummary,
 )
@@ -258,21 +260,47 @@ def catalog_qa(query: Question):
 @app.post("/api/assistant")
 async def ask_assistant(query: Question, request: Request):
     if not _check_rate_limit(_ASSISTANT_BUCKETS, request.client.host if request.client else "local", 20, 60):
-        return JSONResponse({"message": "Please wait a minute before asking again."}, status_code=429)
+        # Prefer the explicit UI language, then context, then English for compatibility.
+        lang = query.language or (query.context.language if query.context else "en")
+        return JSONResponse(
+            {"message": {"fr": "Veuillez patienter une minute avant de poser à nouveau votre question.",
+                          "en": "Please wait a minute before asking again.",
+                          "ar": "من فضلك انتظر دقيقة قبل السؤال مرة أخرى.",
+                          "darija": "عافاك تسنّى دقيقة قبل ما تعاود تسول."}[lang]},
+            status_code=429,
+        )
     try:
         return await recommend(query, app.state)
-    except ValueError:
-        return JSONResponse({"message": "Please use a valid calendar date, such as 2027-01-16."}, status_code=422)
+    except ValueError as exc:
+        # Prefer the explicit UI language, then context, then English for compatibility.
+        lang = query.language or (query.context.language if query.context else "en")
+        return JSONResponse(
+            {"message": {"fr": "Veuillez utiliser une date calendrier valide, telle que 2027-01-16.",
+                          "en": "Please use a valid calendar date, such as 2027-01-16.",
+                          "ar": "رجاءً استخدم تاريخ تقويم صحيح، مثل 2027-01-16.",
+                          "darija": "عافاك استعمل تاريخ صحيح، بحال 2027-01-16."}[lang]},
+            status_code=422,
+        )
 
 
 @app.get("/api/events")
-async def list_events():
+async def list_events(lang: LanguageType = "fr"):
     events = await get_casablanca_events(app.state.events)
-    note = (
-        "Événements en cours et à venir à Casablanca."
-        if events
-        else "Agenda externe indisponible (mode hors ligne ou source vide)."
-    )
+    if events:
+        notes = {
+            "fr": "Événements en cours et à venir à Casablanca.",
+            "en": "Upcoming events in Casablanca.",
+            "ar": "فعاليات حالية وقادمة في الدار البيضاء.",
+            "darija": "فعاليات دابا واللي جاية فكازا.",
+        }
+    else:
+        notes = {
+            "fr": "Agenda externe indisponible (mode hors ligne ou source vide).",
+            "en": "External agenda unavailable (offline mode or empty source).",
+            "ar": "الجدول الخارجي غير متوفر (وضع عدم الاتصال أو المصدر فارغ).",
+            "darija": "الجدول الخارجي ما متوفرش (الوضع بلا اتصال ولا المصدر خاوي).",
+        }
+    note = notes.get(lang, notes["fr"])
     return {"events": events, "note": note}
 
 
@@ -292,13 +320,28 @@ def get_itinerary(itinerary_id: str):
 @app.post("/api/feedback", status_code=202)
 def submit_feedback(payload: FeedbackRequest, request: Request):
     client_ip = request.client.host if request.client else "local"
+    msgs = {
+        "rate": {
+            "fr": "Quota quotidien de signalements atteint (3/jour).",
+            "en": "Daily feedback quota reached (3/day).",
+            "ar": "تم بلوغ الحصة اليومية للإبلاغات (3 في اليوم).",
+            "darija": "توصلتي للحد اليومي ديال البلاغات (3 فالنهار).",
+        },
+        "unknown": {
+            "fr": "Lieu inconnu.",
+            "en": "Unknown place.",
+            "ar": "مكان غير معروف.",
+            "darija": "بلاصة ما معروفةش.",
+        },
+    }
+    lang = payload.language
     if not _check_rate_limit(_FEEDBACK_BUCKETS, client_ip, max_hits=3, window_s=86400):
         return JSONResponse(
-            ErrorResponse(code="RATE_LIMIT", message="Daily feedback quota reached (3/day)").model_dump(),
+            ErrorResponse(code="RATE_LIMIT", message=msgs["rate"][lang]).model_dump(),
             status_code=429,
         )
     if payload.poi_id not in app.state.poi_by_id:
-        return JSONResponse(ErrorResponse(code="VALIDATION", message="Unknown poi_id").model_dump(), 404)
+        return JSONResponse(ErrorResponse(code="VALIDATION", message=msgs["unknown"][lang]).model_dump(), 404)
 
     ip_hash = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()[:12]
     entry = {
@@ -321,8 +364,14 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
     client_ip = request.client.host if request.client else "local"
 
     if not _check_rate_limit(_RATE_BUCKETS, client_ip, max_hits=20, window_s=60):
+        rate_msgs = {
+            "fr": "Limite de requêtes dépassée (20 requêtes/min).",
+            "en": "Rate limit exceeded (20 requests/min).",
+            "ar": "تم تجاوز حد الطلبات (20 طلباً في الدقيقة).",
+            "darija": "تعدّيتي الحد ديال الطلبات (20 طلب فالدقيقة).",
+        }
         return JSONResponse(
-            ErrorResponse(code="RATE_LIMIT", message="Rate limit exceeded (20 requests/min)").model_dump(),
+            ErrorResponse(code="RATE_LIMIT", message=rate_msgs[req.language]).model_dump(),
             status_code=429,
         )
 
@@ -333,12 +382,28 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
         get_casablanca_weather(),
     )
     if intent.out_of_scope:
+        # Localize out-of-scope message by detected/selected language
+        lang = req.language or intent.language_detected or "fr"
+        msgs = {
+            "fr": "Cette requête sort du périmètre touristique du Grand Casablanca.",
+            "en": "This request is outside the Greater Casablanca tourism scope.",
+            "ar": "هذا الطلب خارج نطاق السياحة في جهة الدار البيضاء الكبرى.",
+            "darija": "هاد الطلب خارج نطاق السياحة فكازا الكبرى.",
+        }
+        suggestion_msgs = {
+            "fr": "Essayez une demande sur Casablanca (ex: Habous, Corniche, Art Déco, Musées).",
+            "en": "Try asking about Casablanca (e.g. Habous, Corniche, Art Déco, Musées).",
+            "ar": "جرّب طلباً حول الدار البيضاء (مثل الحبوس، الكورنيش، الآرت ديكو، المتاحف).",
+            "darija": "جرّب تسول على كازا (مثلاً الحبوس، الكورنيش، الآرت ديكو، المتاحف).",
+        }
+        msg = msgs.get(lang, msgs["fr"])
+        suggestion = suggestion_msgs.get(lang, suggestion_msgs["fr"])
         _log_req(req_id, t0, provider, cache_hit, 0, False, "OUT_OF_SCOPE")
         return JSONResponse(
             ErrorResponse(
                 code="OUT_OF_SCOPE",
-                message="Cette requête sort du périmètre touristique du Grand Casablanca.",
-                suggestion="Essayez une demande sur Casablanca (ex: Habous, Corniche, Art Déco, Musées).",
+                message=msg,
+                suggestion=suggestion,
             ).model_dump(),
             status_code=400,
         )
@@ -568,12 +633,27 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
                 all_warnings.append(w)
 
     if not stops_out:
+        lang = req.language or "fr"
+        msgs = {
+            "fr": "Aucun itinéraire trouvé respectant strictement vos contraintes.",
+            "en": "No itinerary found that strictly matches your constraints.",
+            "ar": "لم يتم العثور على مسار يطابق قيودك بدقة.",
+            "darija": "ما لقيناش مسار كيحترم الشروط ديالك بالضبط.",
+        }
+        suggestions = {
+            "fr": "Élargissez la zone, augmentez la durée ou ajustez le budget.",
+            "en": "Widen the area, increase the duration or adjust the budget.",
+            "ar": "وسّع المنطقة أو زد المدة أو عدّل الميزانية.",
+            "darija": "وسّع المنطقة ولا زيد المدة ولا عدّل الميزانية.",
+        }
+        msg = msgs.get(lang, msgs["fr"])
+        suggestion = suggestions.get(lang, suggestions["fr"])
         _log_req(req_id, t0, provider, cache_hit, 0, False, "NO_RESULTS")
         return JSONResponse(
             ErrorResponse(
                 code="NO_RESULTS",
-                message="Aucun itinéraire trouvé respectant strictement vos contraintes.",
-                suggestion="Élargissez la zone, augmentez la durée ou ajustez le budget.",
+                message=msg,
+                suggestion=suggestion,
             ).model_dump(),
             status_code=404,
         )
@@ -613,6 +693,103 @@ async def create_itinerary(req: ItineraryRequest, request: Request):
     _ITINERARY_STORE[req_id] = resp
 
     _log_req(req_id, t0, provider, cache_hit, len(stops_out), satisfied, None)
+    return resp
+
+
+@app.post("/api/route", response_model=ItineraryResponse)
+async def create_direct_route(req: DirectRouteRequest):
+    """Compute a direct point-to-destination route from the user's position."""
+    t0 = time.perf_counter()
+    req_id = f"route_{uuid.uuid4().hex[:8]}"
+    poi = app.state.poi_by_id.get(req.dest_id) if req.dest_id else None
+    target = poi or {
+        "id": req.dest_id or f"dest_{uuid.uuid4().hex[:6]}",
+        "name": req.dest_name,
+        "category": req.dest_category,
+        "zone": req.dest_zone,
+        "lat": req.dest_lat,
+        "lon": req.dest_lon,
+        "visit_min": 45,
+        "price_min_mad_est": 0,
+        "price_max_mad_est": 0,
+        "price_is_estimated": True,
+        "hours_verified": False,
+        "sources": "user",
+    }
+
+    origin = (req.start_lat, req.start_lon)
+    poly_coords, leg_dists, leg_mins, used_fallback = await build_route(
+        [target], req.transport, origin=origin
+    )
+    walk_min = leg_mins[0] if leg_mins else 0
+    walk_m = leg_dists[0] if leg_dists else 0
+    leg_mode, leg_cost = estimate_leg_mobility(
+        req.start_lat, req.start_lon, target["lat"], target["lon"], req.transport
+    )[:2]
+    entry_fee = int(target.get("price_min_mad_est", 0))
+    v_min = int(target.get("visit_min", 45))
+    story_info = app.state.heritage_stories.get(target["id"], {})
+    lang = req.language or "fr"
+    fallback_warning = {
+        "fr": "Tracé routier estimé (fallback Haversine × 1.3).",
+        "en": "Estimated road route (Haversine × 1.3 fallback).",
+        "ar": "مسار طرقي تقديري (احتياطي Haversine × 1.3).",
+        "darija": "طريق طرقي تقديري (احتياطي Haversine × 1.3).",
+    }
+    warnings = [fallback_warning[lang]] if used_fallback else []
+
+    why_stops = {
+        "fr": f"Itinéraire direct depuis votre position vers {target['name']} ({walk_min} min, {walk_m} m).",
+        "en": f"Direct route from your position to {target['name']} ({walk_min} min, {walk_m} m).",
+        "ar": f"مسار مباشر من موقعك إلى {target['name']} ({walk_min} دقائق، {walk_m} متر).",
+        "darija": f"مسار مباشر من موقعك لي {target['name']} ({walk_min} دقيقة، {walk_m} متر).",
+    }
+    why_this_stop = why_stops.get(lang, why_stops["fr"])
+    stop = POIStop(
+        poi_id=target["id"],
+        name=target["name"],
+        name_ar=target.get("name_ar"),
+        category=target.get("category", "attraction"),
+        section=target.get("section"),
+        zone=target.get("zone", "Casablanca"),
+        lat=target["lat"],
+        lon=target["lon"],
+        address=target.get("address"),
+        visit_min=v_min,
+        entry_fee_mad=entry_fee,
+        price_min_mad_est=entry_fee,
+        price_max_mad_est=int(target.get("price_max_mad_est", entry_fee)),
+        price_is_estimated=bool(target.get("price_is_estimated", True)),
+        walk_from_prev_min=walk_min,
+        walk_from_prev_m=walk_m,
+        leg_transport=leg_mode,
+        leg_cost_mad=leg_cost,
+        source_confidence=target.get("sources", "user"),
+        hours_verified=bool(target.get("hours_verified", False)),
+        opening_hours=target.get("opening_hours"),
+        why_this_stop=why_this_stop,
+        local_tip=app.state.local_tips.get(target.get("zone", "Casablanca")),
+        audio_story=story_info.get("story_fr"),
+        day=1,
+    )
+
+    resp = ItineraryResponse(
+        itinerary_id=req_id,
+        stops=[stop],
+        total_visit_min=v_min,
+        total_walk_min=walk_min,
+        total_cost_mad=entry_fee + leg_cost,
+        polyline=encode_polyline(poly_coords),
+        polyline_coords=poly_coords,
+        warnings=warnings,
+        constraint_satisfied=True,
+        latency_ms=int((time.perf_counter() - t0) * 1000),
+        llm_provider="direct_route",
+        cache_hit=False,
+    )
+    if len(_ITINERARY_STORE) >= 500:
+        _ITINERARY_STORE.pop(next(iter(_ITINERARY_STORE)))
+    _ITINERARY_STORE[req_id] = resp
     return resp
 
 

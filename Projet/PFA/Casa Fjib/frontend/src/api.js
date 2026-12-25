@@ -1,7 +1,22 @@
+import { i18n } from './i18n';
+
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
-async function parseJson(r, fallbackMsg = 'Serveur API indisponible ou en démarrage.') {
-  const txt = await r.text();
+async function request(url, options, networkMsg) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    throw new Error(networkMsg);
+  }
+}
+
+async function parseJson(r, fallbackMsg = i18n('en', 'err_network')) {
+  let txt = '';
+  try {
+    txt = await r.text();
+  } catch {
+    throw new Error(fallbackMsg);
+  }
   if (!txt) return {};
   try {
     return JSON.parse(txt);
@@ -10,55 +25,63 @@ async function parseJson(r, fallbackMsg = 'Serveur API indisponible ou en démar
   }
 }
 
-export async function askAssistant(message, context) {
-  const r = await fetch(`${API_BASE}/api/assistant`, {
+export async function askAssistant(message, context, language) {
+  const lang = language || 'en';
+  const body = { message, context };
+  if (language) body.language = language;
+  const r = await request(`${API_BASE}/api/assistant`, {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({message, context}),
-  });
-  const data = await parseJson(r, 'The assistant is unavailable. Please try again.');
-  if (!r.ok) throw new Error(data.message || 'The request could not be completed.');
+    body: JSON.stringify(body),
+  }, i18n(lang, 'err_assistant'));
+  const data = await parseJson(r, i18n(lang, 'err_assistant'));
+  if (!r.ok) throw new Error(data.message || i18n(lang, 'err_assistant'));
   return data;
 }
 
 export async function fetchHealth() {
-  const r = await fetch(`${API_BASE}/api/health`);
+  const r = await request(`${API_BASE}/api/health`, undefined, i18n('en', 'err_network'));
   const data = await parseJson(r);
-  if (!r.ok) throw new Error(data.message || 'API non prête');
+  if (!r.ok) throw new Error(data.message || i18n('en', 'err_network'));
   return data;
 }
 
-export async function fetchPois(params = {}) {
+export async function fetchPois(params = {}, language = 'fr') {
   const qs = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {
     if (v) qs.set(k, v);
   });
-  const r = await fetch(`${API_BASE}/api/pois?${qs.toString()}`);
-  const data = await parseJson(r, 'Impossible de charger les lieux.');
-  if (!r.ok) throw new Error(data.message || 'Failed to load POIs');
+  const r = await request(`${API_BASE}/api/pois?${qs.toString()}`, undefined, i18n(language, 'err_places'));
+  const data = await parseJson(r, i18n(language, 'err_places'));
+  if (!r.ok) throw new Error(data.message || i18n(language, 'err_places'));
   return data;
 }
 
-export async function fetchEvents() {
-  const r = await fetch(`${API_BASE}/api/events`);
-  if (!r.ok) throw new Error('Agenda indisponible.');
-  return parseJson(r);
+export async function fetchEvents(language = 'fr') {
+  const r = await request(`${API_BASE}/api/events?lang=${encodeURIComponent(language)}`, undefined, i18n(language, 'err_events'));
+  if (!r.ok) throw new Error(i18n(language, 'err_events'));
+  return parseJson(r, i18n(language, 'err_events'));
 }
 
 export async function fetchTrails() {
-  const r = await fetch(`${API_BASE}/api/trails`);
-  if (!r.ok) return { trails: [] };
-  return parseJson(r);
+  try {
+    const r = await fetch(`${API_BASE}/api/trails`);
+    if (!r.ok) return { trails: [] };
+    return await parseJson(r);
+  } catch {
+    return { trails: [] };
+  }
 }
 
 export async function generateItinerary(payload) {
-  const r = await fetch(`${API_BASE}/api/itinerary`, {
+  const lang = payload?.language || 'fr';
+  const r = await request(`${API_BASE}/api/itinerary`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  });
-  const data = await parseJson(r);
+  }, i18n(lang, 'err_network'));
+  const data = await parseJson(r, i18n(lang, 'err_network'));
   if (!r.ok) {
-    const err = new Error(data.message || 'Erreur serveur (API indisponible ?)');
+    const err = new Error(data.message || i18n(lang, 'err_itinerary'));
     err.code = data.code;
     err.suggestion = data.suggestion;
     throw err;
@@ -66,14 +89,31 @@ export async function generateItinerary(payload) {
   return data;
 }
 
-export async function submitFeedback(payload) {
-  const r = await fetch(`${API_BASE}/api/feedback`, {
+export async function generateDirectRoute(payload) {
+  const lang = payload?.language || 'fr';
+  const r = await request(`${API_BASE}/api/route`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  });
-  const data = await parseJson(r);
-  if (!r.ok) throw new Error(data.message || 'Feedback error');
+  }, i18n(lang, 'err_network'));
+  const data = await parseJson(r, i18n(lang, 'err_network'));
+  if (!r.ok) {
+    const err = new Error(data.message || i18n(lang, 'err_route'));
+    err.code = data.code;
+    throw err;
+  }
+  return data;
+}
+
+export async function submitFeedback(payload) {
+  const lang = payload?.language || 'fr';
+  const r = await request(`${API_BASE}/api/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }, i18n(lang, 'err_feedback'));
+  const data = await parseJson(r, i18n(lang, 'err_feedback'));
+  if (!r.ok) throw new Error(data.message || i18n(lang, 'err_feedback'));
   return data;
 }
 

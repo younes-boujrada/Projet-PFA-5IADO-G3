@@ -1,5 +1,6 @@
 import Home from './Home';
 import Assistant from './Assistant';
+import { i18n } from './i18n';
 import { eventDate } from './eventDate';
 import { locationSupportIssue, locationSuccessMessage, requestPosition } from './geolocation';
 import { useEffect, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import {
   fetchPois,
   fetchTrails,
   fetchWikiImage,
+  generateDirectRoute,
   generateItinerary,
   submitFeedback,
 } from './api';
@@ -45,20 +47,34 @@ function distanceKm(a, b) {
 }
 
 const SECTIONS = [
-  { id: '', label: 'Tous' },
-  { id: 'restaurants', label: 'Restaurants' },
-  { id: 'events', label: 'Events' },
-  { id: 'activities', label: 'Activities' },
-  { id: 'things_to_do', label: 'Things to Do' },
-  { id: 'museums', label: 'Museums' },
+  { id: '', key: 'section_all' },
+  { id: 'restaurants', key: 'section_restaurants' },
+  { id: 'events', key: 'section_events' },
+  { id: 'activities', key: 'section_activities' },
+  { id: 'things_to_do', key: 'section_things' },
+  { id: 'museums', key: 'section_museums' },
 ];
+const DATE_LOCALES = { fr: 'fr-FR', en: 'en-GB', ar: 'ar-MA', darija: 'ar-MA' };
 
-function WalkingDirections({ from, to }) {
+function WalkingDirections({ from, to, onDirections, language }) {
   const route = [from, to].map(point => `${point.lat},${point.lon}`).join(';');
   const url = new URL('https://www.openstreetmap.org/directions');
   url.searchParams.set('engine', 'fossgis_osrm_foot');
   url.searchParams.set('route', route);
-  return <a href={url.href} target="_blank" rel="noreferrer" aria-label={`Itinéraire à pied vers ${to.name}`}>Itinéraire à pied ↗</a>;
+  const label = i18n(language, 'walk_route_btn', '🚶 Walking route');
+  const aria = i18n(language, 'osm_external_aria', 'Open the walking route to {name} on OpenStreetMap').replace('{name}', to.name);
+  return (
+    <span className="directions-group">
+      {onDirections && (
+        <button type="button" className="directions-btn" onClick={() => onDirections(from, to)}>
+          {label}
+        </button>
+      )}
+      <a className="directions-ext" href={url.href} target="_blank" rel="noreferrer" aria-label={aria}>
+        OSM ↗
+      </a>
+    </span>
+  );
 }
 
 export default function App() {
@@ -111,7 +127,7 @@ export default function App() {
     setActiveSection(filter.section || '');
     setMealTime(filter.meal || '');
     setZoneFilter(filter.zone || '');
-    if (ZONE_CENTROIDS[filter.zone]) {
+    if (ZONE_CENTROIDS[filter.zone] && originSource === 'default') {
       setOrigin(ZONE_CENTROIDS[filter.zone]);
       setOriginAccuracy(null);
     }
@@ -127,11 +143,17 @@ export default function App() {
   const [eventsData, setEventsData] = useState(null);
 
   const [origin, setOrigin] = useState({ lat: 33.5883, lon: -7.6114 });
+  // 'default' | 'located' | 'picked' — keeps user's located/picked position across Ask Casa Fjib
+  const [originSource, setOriginSource] = useState('default');
   // Accuracy (metres) of the last geolocation fix; null when the origin was picked manually.
   const [originAccuracy, setOriginAccuracy] = useState(null);
   // geolocation: idle -> locating -> granted | denied | unavailable | outside | insecure | unsupported
   const [geoStatus, setGeoStatus] = useState('idle');
   const [planNotice, setPlanNotice] = useState(null);
+  const [recording, setRecording] = useState(false);
+  const [voiceError, setVoiceError] = useState(null);
+  const recognitionRef = useRef(null);
+  const voiceBaseRef = useRef('');
   const [durationMin, setDurationMin] = useState(180);
   const [budgetMad, setBudgetMad] = useState(150);
   // Only send duration/budget when the user actually chose a value, so free-text
@@ -140,6 +162,19 @@ export default function App() {
   const [budgetTouched, setBudgetTouched] = useState(false);
   const [transport, setTransport] = useState('foot');
   const [language, setLanguage] = useState('fr');
+  const t = (key, fallback = '') => i18n(language, key, fallback);
+  const categoryLabel = (value) => {
+    if (!value) return t('cat_other');
+    return i18n(language, `cat_${value}`, String(value).replaceAll('_', ' '));
+  };
+  // HTML lang/dir for the whole app
+  useEffect(() => {
+    const html = document.documentElement;
+    const langMap = { fr: 'fr', en: 'en', ar: 'ar-MA', darija: 'ar-MA' };
+    const dirMap = { fr: 'ltr', en: 'ltr', ar: 'rtl', darija: 'rtl' };
+    html.setAttribute('lang', langMap[language] || 'fr');
+    html.setAttribute('dir', dirMap[language] || 'ltr');
+  }, [language]);
   const [travellerMode, setTravellerMode] = useState('default');
   const [halalMode, setHalalMode] = useState(false);
   const [freeText, setFreeText] = useState('');
@@ -198,10 +233,10 @@ export default function App() {
   useEffect(() => {
     if (health?.status !== 'ok') return;
     let active = true;
-    fetchEvents().then(d => { if (active) setEventsData(d); })
-      .catch(() => { if (active) setEventsData({error:true, note:'Agenda indisponible.'}); });
+    fetchEvents(language).then(d => { if (active) setEventsData(d); })
+      .catch(() => { if (active) setEventsData({ error: true, note: i18n(language, 'events_unavailable') }); });
     return () => { active = false; };
-  }, [health?.status]);
+  }, [health?.status, language]);
 
   useEffect(() => {
     if (!planner || health?.status !== 'ok') return;
@@ -210,11 +245,11 @@ export default function App() {
     setPlacesStatus('loading');
     const params = {section: activeSection, zone: zoneFilter, meal_time: mealTime, q: search.trim() || discovery.place?.name, limit:400};
     const categories = discovery.categories || [discovery.category];
-    const timer = setTimeout(() => Promise.all(categories.map(category => fetchPois({...params,category})))
+    const timer = setTimeout(() => Promise.all(categories.map(category => fetchPois({...params,category, language}, language)))
       .then(groups => { if (active) { setPois(groups.flat()); setPlacesStatus("ready"); } })
       .catch(() => { if (active) setPlacesStatus("error"); }), search.trim() ? 180 : 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [search, planner, health?.status, activeSection, zoneFilter, mealTime, discovery]);
+  }, [search, planner, health?.status, activeSection, zoneFilter, mealTime, discovery, language]);
 
   // Preload lazy Wikimedia thumbnails for itinerary stops
   useEffect(() => {
@@ -227,15 +262,53 @@ export default function App() {
   }, [itinerary]);
 
   const handleVoice = () => {
+    if (recording && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    setVoiceError(null);
     const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Rec) {
-      alert('Reconnaissance vocale non supportée sur ce navigateur (utilisez Chrome).');
+      setVoiceError(t('voice_unsupported', 'Speech recognition is not supported in this browser (use Chrome or Edge).'));
       return;
     }
     const rec = new Rec();
     rec.lang = language === 'ar' || language === 'darija' ? 'ar-MA' : language === 'en' ? 'en-US' : 'fr-FR';
-    rec.onresult = (e) => setFreeText(e.results[0][0].transcript);
-    rec.start();
+    rec.continuous = true;
+    rec.interimResults = true;
+    voiceBaseRef.current = freeText.trim();
+    rec.onresult = (e) => {
+      const spoken = Array.from(e.results)
+        .map((r) => r[0]?.transcript || '')
+        .join(' ')
+        .trim();
+      const base = voiceBaseRef.current;
+      setFreeText(base && spoken ? `${base} ${spoken}` : spoken || base);
+    };
+    rec.onerror = (e) => {
+      const msg = e?.error === 'not-allowed'
+        ? t('voice_denied', 'Microphone access denied.')
+        : e?.error === 'no-speech'
+        ? t('voice_no_speech', 'No speech detected.')
+        : t('voice_error', 'Voice input error.');
+      setVoiceError(msg);
+      setRecording(false);
+      recognitionRef.current = null;
+    };
+    rec.onend = () => {
+      setRecording(false);
+      recognitionRef.current = null;
+    };
+    recognitionRef.current = rec;
+    setRecording(true);
+    try {
+      rec.start();
+    } catch {
+      setRecording(false);
+      recognitionRef.current = null;
+      setVoiceError(t('voice_start_failed', 'Could not start the microphone.'));
+    }
   };
 
   // Ask the browser for the user's current position (precise, then coarse fallback).
@@ -258,6 +331,7 @@ export default function App() {
         return { ...result, point: null, status: 'outside' };
       }
       setOrigin(result.point);
+      setOriginSource('located');
       setOriginAccuracy(result.accuracy);
       setGeoStatus('granted');
       return result;
@@ -267,11 +341,11 @@ export default function App() {
   };
 
   const GEO_MESSAGES = {
-    insecure: 'Localisation indisponible sur cette adresse : les navigateurs ne l’autorisent qu’en HTTPS ou sur http://localhost. Ouvrez l’application sur cet ordinateur via http://localhost, ou choisissez un quartier / cliquez sur la carte pour placer votre point de départ.',
-    unsupported: 'Ce navigateur ne propose pas la géolocalisation. Utilisez Chrome, Edge, Firefox ou Safari récent, ou choisissez un quartier / cliquez sur la carte pour placer votre point de départ.',
-    denied: 'Localisation refusée par le navigateur. Autorisez la position pour ce site (icône dans la barre d’adresse), ou choisissez un quartier / cliquez sur la carte pour placer votre point de départ.',
-    unavailable: 'Position indisponible : les services de localisation de l’appareil sont peut-être désactivés (sur Windows : Paramètres > Confidentialité et sécurité > Localisation). Choisissez un quartier ou cliquez sur la carte pour placer votre point de départ.',
-    outside: 'Vous semblez être hors de Casablanca : itinéraire calculé depuis le centre-ville.',
+    insecure: t('geo_insecure'),
+    unsupported: t('geo_unsupported'),
+    denied: t('geo_denied'),
+    unavailable: t('geo_unavailable'),
+    outside: t('geo_outside'),
   };
 
   const useMyLocation = async () => {
@@ -317,6 +391,38 @@ export default function App() {
       if (duration !== undefined && duration !== null && !Number.isNaN(duration)) payload.duration_min = Number(duration);
       if (budget !== undefined && budget !== null && !Number.isNaN(budget)) payload.budget_mad = Number(budget);
       const data = await generateItinerary(payload);
+      if (request !== routeRequest.current) return;
+      setItinerary(data);
+      try {
+        localStorage.setItem('casafjib_last_itinerary', JSON.stringify(data));
+      } catch {}
+    } catch (err) {
+      if (request === routeRequest.current) setError(err);
+    } finally {
+      if (request === routeRequest.current) setLoading(false);
+    }
+  };
+
+  const buildDirectRoute = async (fromPoint, dest, nextTransport = 'foot') => {
+    if (!dest || !Number.isFinite(dest.lat) || !Number.isFinite(dest.lon)) return;
+    const start = fromPoint || origin;
+    const request = ++routeRequest.current;
+    setLoading(true);
+    setError(null);
+    setQrDataUrl(null);
+    try {
+      const data = await generateDirectRoute({
+        start_lat: start.lat,
+        start_lon: start.lon,
+        dest_lat: dest.lat,
+        dest_lon: dest.lon,
+        dest_id: dest.id || dest.poi_id || null,
+        dest_name: dest.name || 'Destination',
+        dest_zone: dest.zone || dest.location || 'Casablanca',
+        dest_category: dest.category || 'attraction',
+        transport: nextTransport,
+        language,
+      });
       if (request !== routeRequest.current) return;
       setItinerary(data);
       try {
@@ -384,18 +490,18 @@ export default function App() {
       const qr = await QRCode.toDataURL(url, { width: 160, margin: 1 });
       setQrDataUrl((prev) => (prev ? null : qr));
     } catch {
-      alert(`Lien copié : ${url}`);
+      alert(t('share_copied_alert', 'Link copied: {url}').replace('{url}', url));
     }
   };
 
   const handleReport = async (poiId) => {
-    const correction = window.prompt('Signaler une correction (ex: fermé le lundi, tarif 50 DH) :');
+    const correction = window.prompt(t('report_prompt'));
     if (!correction || correction.trim().length < 2) return;
     try {
-      await submitFeedback({ poi_id: poiId, field: 'opening_hours', correction });
+      await submitFeedback({ poi_id: poiId, field: 'opening_hours', correction, language });
       setFeedbackSent((prev) => ({ ...prev, [poiId]: true }));
     } catch {
-      alert('Quota quotidien de signalements atteint ou erreur.');
+      alert(t('report_failed'));
     }
   };
 
@@ -407,9 +513,9 @@ export default function App() {
     setFreeText(t.story_fr);
     setLockedIds(t.poi_ids);
   };
-  // "Create an itinerary" from the assistant: ask for the current location, then build
-  // the itinerary immediately instead of dropping the user on an empty planner page.
-  const planFromQuestion = async (question, criteria = {}) => {
+  // "Create an itinerary" from the assistant: reuse the user's known location if already
+  // located/picked, or ask once, then route directly to the selected place (or build a tour).
+  const planFromQuestion = async (question, criteria = {}, targetCard = null) => {
     const q = (question || '').trim() || freeText.trim();
     const zone = criteria.area || ZONES.find(z => q.toLowerCase().includes(z.toLowerCase()));
     const chosenZone = ZONES.includes(zone) ? zone : '';
@@ -441,19 +547,40 @@ export default function App() {
     else if (/walk|pied|foot/i.test(q)) nextTransport = 'foot';
     setTransport(nextTransport);
 
-    // Browser permission prompt happens here (user gesture), then the itinerary is built.
-    const { point: located, status, accuracy } = await requestLocation();
-    if (!located) {
-      const fallback = chosenZone ? ZONE_CENTROIDS[chosenZone] : CASA_CENTER;
-      setOrigin(fallback);
-      setOriginAccuracy(null);
-      setPlanNotice(GEO_MESSAGES[status] || 'Localisation indisponible : itinéraire calculé depuis le centre de Casablanca.');
+    let startPoint = origin;
+    if (originSource === 'located' || originSource === 'picked') {
+      if (originSource === 'located') {
+        setPlanNotice(locationSuccessMessage(originAccuracy, language));
+      }
     } else {
-      setPlanNotice(locationSuccessMessage(accuracy));
+      const { point: located, status, accuracy } = await requestLocation();
+      if (!located) {
+        startPoint = chosenZone ? ZONE_CENTROIDS[chosenZone] : CASA_CENTER;
+        setOrigin(startPoint);
+        setOriginAccuracy(null);
+        setPlanNotice(GEO_MESSAGES[status] || t('geo_centre_fallback'));
+      } else {
+        startPoint = located;
+        setPlanNotice(locationSuccessMessage(accuracy, language));
+      }
+    }
+
+    if (targetCard && Number.isFinite(targetCard.lat) && Number.isFinite(targetCard.lon)) {
+      const dest = {
+        id: targetCard.id,
+        name: targetCard.name,
+        lat: targetCard.lat,
+        lon: targetCard.lon,
+        zone: targetCard.location || chosenZone || 'Casablanca',
+        category: targetCard.category || 'attraction',
+      };
+      choosePlace(dest);
+      await buildDirectRoute(startPoint, dest, nextTransport || 'foot');
+      return;
     }
 
     await runItinerary({
-      origin: located || (chosenZone ? ZONE_CENTROIDS[chosenZone] : CASA_CENTER),
+      origin: startPoint,
       freeText: q,
       zone: chosenZone,
       section: '',
@@ -467,20 +594,24 @@ export default function App() {
       days: 1,
     });
   };
-  const assistant = <Assistant active={showResults} seed={initialQuestion} onOpen={discover} onPlan={planFromQuestion}/>;
+  const assistant = <Assistant active={showResults} seed={initialQuestion} onOpen={discover} onPlan={planFromQuestion} language={language}/>;
   if (showResults) return <>{assistant}</>;
   if (!planner) return <>{assistant}<Home {...{openPlanner, freeText, setFreeText, language, setLanguage, trails, health, setBudgetMad}}
     events={eventsData} selectTrail={applyTrail} generate={() => discover(freeText)} /></>;
 
   return (
-    <>{assistant}<div className="app-shell">
+    <>{assistant}<div
+      className={`app-shell ${language === 'ar' || language === 'darija' ? 'rtl' : ''}`}
+      lang={language === 'ar' || language === 'darija' ? 'ar-MA' : language === 'en' ? 'en' : 'fr'}
+      dir={language === 'ar' || language === 'darija' ? 'rtl' : 'ltr'}
+    >
       <header className="topbar">
         <div>
-          <a href="#home" style={{color:"inherit"}}>← Casa Fjib</a> <span className="subtitle">Casablanca Smart Navigator</span>
+          <a href="#home" style={{color:"inherit"}}>← Casa Fjib</a> <span className="subtitle">{t('planner_subtitle')}</span>
         </div>
         <div className="badges">
           <span className={`pill ${health?.status === 'ok' ? 'ok' : 'warn'}`}>
-            {health?.status === 'ok' ? `${health.pois_loaded} POI vérifiés` : 'Connexion API...'}
+            {health?.status === 'ok' ? t('poi_verified').replace('{count}', health.pois_loaded) : t('api_connecting')}
           </span>
         </div>
       </header>
@@ -498,17 +629,17 @@ export default function App() {
               if (s.id !== 'restaurants') setMealTime('');
             }}
           >
-            {s.label}
+            {t(s.key)}
           </button>
         ))}
 
         {activeSection === 'restaurants' && (
           <div className="subtabs">
             <button className={mealTime === 'breakfast_brunch' ? 'chip active' : 'chip'} onClick={() => {clearSelection(); setMealTime(mealTime === 'breakfast_brunch' ? '' : 'breakfast_brunch'); }}>
-              Breakfast &amp; Brunch
+              {t('meal_breakfast_brunch')}
             </button>
             <button className={mealTime === 'lunch_dinner' ? 'chip active' : 'chip'} onClick={() => {clearSelection(); setMealTime(mealTime === 'lunch_dinner' ? '' : 'lunch_dinner'); }}>
-              Lunch &amp; Dinner
+              {t('meal_lunch_dinner')}
             </button>
           </div>
         )}
@@ -524,11 +655,12 @@ export default function App() {
             setPlanNotice(null);
             if (ZONE_CENTROIDS[z]) {
               setOrigin(ZONE_CENTROIDS[z]);
+              setOriginSource('picked');
               setOriginAccuracy(null);
             }
           }}
         >
-          <option value="">Tous les quartiers (13 zones)</option>
+          <option value="">{t('all_zones')}</option>
           {ZONES.map((z) => (
             <option key={z} value={z}>{z}</option>
           ))}
@@ -538,28 +670,28 @@ export default function App() {
       <main className="split-layout">
         <aside className="sidebar">
           {activeSection !== 'events' && <section className="place-search">
-            <label htmlFor="find-place">Rechercher un lieu</label>
-            <input id="find-place" type="search" placeholder="Nom du lieu ou quartier" value={search}
+            <label htmlFor="find-place">{t('search_place_label')}</label>
+            <input id="find-place" type="search" placeholder={t('search_place_placeholder')} value={search}
               onChange={e => {clearSelection(); setDiscovery({...discovery, place:undefined}); setSearch(e.target.value);}} />
             {selected ? <div className="destination">
-              <small>Destination sélectionnée</small><strong>{selected.name}</strong>
-              <span>{selected.zone} · {selected.category}</span>
-              <WalkingDirections from={origin} to={selected} />
+              <small>{t('destination_selected')}</small><strong>{selected.name}</strong>
+              <span>{selected.zone} · {categoryLabel(selected.category)}</span>
+              <WalkingDirections from={origin} to={selected} language={language} onDirections={(from, to) => buildDirectRoute(from, to, 'foot')} />
             </div> : <div aria-live="polite">
-              {health?.status === 'offline' || placesStatus === 'error' ? 'Les lieux sont temporairement indisponibles.' :
-                placesStatus === 'loading' ? 'Chargement des lieux…' :
-                pois.length ? <ul>{pois.slice(0, 15).map(p => <li key={p.id}><button onClick={() => choosePlace(p)}>{p.name}<small>{p.zone} · {p.category}</small></button></li>)}</ul> : 'Aucun lieu pour cette recherche.'}
+              {health?.status === 'offline' || placesStatus === 'error' ? t('places_unavailable') :
+                placesStatus === 'loading' ? t('places_loading') :
+                pois.length ? <ul>{pois.slice(0, 15).map(p => <li key={p.id}><button onClick={() => choosePlace(p)}>{p.name}<small>{p.zone} · {categoryLabel(p.category)}</small></button></li>)}</ul> : t('no_places')}
             </div>}
           </section>}
           {activeSection === 'events' && (
             <div className="notice-card">
-              <strong>Agenda Casablanca :</strong> {eventsData?.note || 'Chargement...'}
+              <strong>{t('events_agenda')}</strong> {eventsData?.note || t('events_loading')}
               {eventsData?.events?.length > 0 && (
                 <ul className="events-list">
                   {eventsData.events.map((ev, i) => (
                     <li key={i}>
                       <a href={ev.url} target="_blank" rel="noreferrer">{ev.title}</a>
-                      <span className="meta-tag"> · {ev.source} ({eventDate(ev, 'fr')})</span>
+                      <span className="meta-tag"> · {ev.source} ({eventDate(ev, DATE_LOCALES[language] || 'fr-FR')})</span>
                     </li>
                   ))}
                 </ul>
@@ -570,7 +702,7 @@ export default function App() {
           <form onSubmit={handleSubmit} className="planner-form">
             {trails.length > 0 && (
               <label>
-                Parcours thématique rapide
+                {t('quick_trails')}
                 <select
                   defaultValue=""
                   onChange={(e) => {
@@ -582,7 +714,7 @@ export default function App() {
                     applyTrail(t);
                   }}
                 >
-                  <option value="">-- Choisir un circuit guidé --</option>
+                  <option value="">{t('choose_trail')}</option>
                   {trails.map((t) => (
                     <option key={t.id} value={t.id}>{t.title}</option>
                   ))}
@@ -591,56 +723,56 @@ export default function App() {
             )}
             <div className="row-3">
               <label>
-                Durée ({durationMin} min)
+                {t('duration_label').replace('{min}', durationMin)}
                 <input type="range" min="30" max="480" step="15" value={durationMin} onChange={(e) => { setDurationMin(e.target.value); setDurationTouched(true); }} />
               </label>
               <label>
-                Budget (MAD)
+                {t('budget_mad')}
                 <input type="number" min="0" max="5000" value={budgetMad} onChange={(e) => { setBudgetMad(e.target.value); setBudgetTouched(true); }} />
               </label>
               <label>
-                Jours
+                {t('days')}
                 <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-                  <option value={1}>1 jour</option>
-                  <option value={2}>2 jours</option>
-                  <option value={3}>3 jours</option>
+                  <option value={1}>{t('day_one')}</option>
+                  <option value={2}>{t('day_two')}</option>
+                  <option value={3}>{t('day_three')}</option>
                 </select>
               </label>
             </div>
 
             <div className="row-3">
               <label>
-                Transport
+                {t('transport_label')}
                 <select value={transport} onChange={(e) => setTransport(e.target.value)}>
-                  <option value="foot">À pied</option>
-                  <option value="tram">Tramway</option>
-                  <option value="taxi">Petit Taxi</option>
+                  <option value="foot">{t('transport_foot')}</option>
+                  <option value="tram">{t('transport_tram')}</option>
+                  <option value="taxi">{t('transport_taxi')}</option>
                 </select>
               </label>
               <label>
-                Langue
+                {t('language')}
                 <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-                  <option value="fr">FR</option>
-                  <option value="ar">AR</option>
-                  <option value="darija">Darija</option>
-                  <option value="en">EN</option>
+                  <option value="fr">{t('lang_fr')}</option>
+                  <option value="ar">{t('lang_ar')}</option>
+                  <option value="darija">{t('lang_darija')}</option>
+                  <option value="en">{t('lang_en')}</option>
                 </select>
               </label>
               <label>
-                Mode
+                {t('mode_label')}
                 <select value={travellerMode} onChange={(e) => setTravellerMode(e.target.value)}>
-                  <option value="default">Standard</option>
-                  <option value="family">Famille</option>
-                  <option value="student">Étudiant (≤100)</option>
-                  <option value="accessibility">Accessibilité</option>
-                  <option value="solo_night">Solo soir</option>
+                  <option value="default">{t('mode_default')}</option>
+                  <option value="family">{t('mode_family')}</option>
+                  <option value="student">{t('mode_student')}</option>
+                  <option value="accessibility">{t('mode_accessibility')}</option>
+                  <option value="solo_night">{t('mode_solo_night')}</option>
                 </select>
               </label>
             </div>
 
             <label className="inline-check">
               <input type="checkbox" checked={halalMode} onChange={(e) => setHalalMode(e.target.checked)} />
-              Mode Halal / Sans alcool
+              {t('halal_mode')}
             </label>
 
             <button
@@ -650,41 +782,56 @@ export default function App() {
               onClick={async () => {
                 setPlanNotice(null);
                 const { point, status, accuracy } = await useMyLocation();
-                if (!point) setPlanNotice(GEO_MESSAGES[status] || 'Localisation indisponible.');
-                else setPlanNotice(locationSuccessMessage(accuracy));
+                if (!point) setPlanNotice(GEO_MESSAGES[status] || t('location_unavailable'));
+                else setPlanNotice(locationSuccessMessage(accuracy, language));
               }}
             >
-              {geoStatus === 'locating' ? '📍 Localisation…' : '📍 Utiliser ma position actuelle'}
+              {geoStatus === 'locating' ? t('locating') : t('locate_btn')}
             </button>
             {/* Feedback sits right under the locate button so a click never looks inert. */}
             {geoStatus === 'locating' && (
               <div className="notice-card plan-progress" role="status" aria-live="polite">
-                📍 Localisation en cours… autorisez l’accès à votre position dans le navigateur (et Windows/macOS si demandé).
+                {t('locate_progress')}
               </div>
             )}
             {planNotice && <div className="notice-card" role="status" aria-live="polite">{planNotice}</div>}
             {loading && !itinerary && (
               <div className="notice-card plan-progress" role="status" aria-live="polite">
-                🧭 Création de votre itinéraire…
+                {t('itinerary_loading')}
               </div>
             )}
 
             <label>
-              Vos envies (FR / AR / EN / Darija)
+              {t('free_text_label')}
               <div className="input-voice">
                 <textarea dir="auto" rows="2" maxLength={400} value={freeText} onChange={(e) => setFreeText(e.target.value)} />
-                <button type="button" className="voice-btn" onClick={handleVoice} title="Saisie vocale">🎙️</button>
+                <button
+                  type="button"
+                  className={recording ? 'voice-btn recording' : 'voice-btn'}
+                  onClick={handleVoice}
+                  aria-pressed={recording}
+                  aria-label={recording ? t('voice_stop_aria') : t('voice_input_aria')}
+                  title={recording ? t('voice_stop_title') : t('voice_input_title')}
+                >
+                  {recording ? '⏹' : '🎙️'}
+                </button>
               </div>
+              {recording && (
+                <div className="notice-card plan-progress" role="status" aria-live="polite">
+                  {t('listening_msg')}
+                </div>
+              )}
+              {voiceError && <div className="notice-card" role="status">{voiceError}</div>}
             </label>
 
             <button type="submit" className="submit-btn" disabled={loading}>
-              {loading ? 'Calcul en cours...' : 'Générer mon itinéraire IA'}
+              {loading ? t('generating_btn') : t('generate_btn')}
             </button>
           </form>
 
           {error && (
             <div className="error-box">
-              <strong>{error.code || 'ERREUR'} :</strong> {error.message}
+              <strong>{error.code || t('error_word', 'Error')} :</strong> {error.message}
               {error.suggestion && <div>{error.suggestion}</div>}
             </div>
           )}
@@ -693,32 +840,32 @@ export default function App() {
             <section className="results">
               <div className="feasibility-bar">
                 <span>
-                  {itinerary.constraint_satisfied ? '✅ Faisable' : '⚠️ Ajusté'} ·{' '}
-                  {itinerary.total_visit_min + itinerary.total_walk_min} min · {itinerary.total_cost_mad} MAD
+                  {itinerary.constraint_satisfied ? t('feasible') : t('adjusted')} ·{' '}
+                  {itinerary.total_visit_min + itinerary.total_walk_min} {t('minutes_abbr')} · {itinerary.total_cost_mad} {t('currency', 'MAD')}
                 </span>
 
               </div>
 
               <div className="actions-bar">
-                <button type="button" onClick={handleShare}>QR / Partager</button>
-                <button type="button" onClick={handleExportGPX}>Export GPX</button>
+                <button type="button" onClick={handleShare}>{t('share_qr')}</button>
+                <button type="button" onClick={handleExportGPX}>{t('export_gpx')}</button>
               </div>
 
               {qrDataUrl && (
                 <div className="qr-box">
-                  <img src={qrDataUrl} alt="QR Code itinéraire" />
-                  <span className="meta-tag">Lien copié · Scannez pour ouvrir sur mobile</span>
+                  <img src={qrDataUrl} alt={t('qr_alt')} />
+                  <span className="meta-tag">{t('qr_hint')}</span>
                 </div>
               )}
 
               <div className="refine-bar">
                 <input
                   type="text"
-                  placeholder="Affiner (ex: vue mer, garde le reste)..."
+                  placeholder={t('refine_placeholder')}
                   value={refinementText}
                   onChange={(e) => setRefinementText(e.target.value)}
                 />
-                <button type="button" disabled={loading} onClick={() => runItinerary()}>Ajuster</button>
+                <button type="button" disabled={loading} onClick={() => runItinerary()}>{t('adjust_btn')}</button>
               </div>
 
               {itinerary.warnings?.length > 0 && (
@@ -734,8 +881,8 @@ export default function App() {
                     <div>
                       <strong>{s.name}</strong> {s.name_ar && <span className="ar-name">({s.name_ar})</span>}
                       <div className="stop-meta">
-                        {days > 1 && <strong>Jour {s.day} · </strong>}
-                        {s.category} · {s.zone} · {s.visit_min} min · {s.source_confidence}
+                        {days > 1 && <strong>{t('day_number').replace('{n}', s.day)} · </strong>}
+                        {categoryLabel(s.category)} · {s.zone} · {s.visit_min} {t('minutes_abbr')} · {s.source_confidence}
                       </div>
                     </div>
                   </div>
@@ -746,15 +893,15 @@ export default function App() {
                   {s.audio_story && <div className="local-tip">🏛️ {s.audio_story}</div>}
 
                   <div className="stop-badges">
-                    <span className="badge">{s.price_min_mad_est}-{s.price_max_mad_est} MAD {s.price_is_estimated ? '(est.)' : ''}</span>
+                    <span className="badge">{s.price_min_mad_est}-{s.price_max_mad_est} {t('currency')} {s.price_is_estimated ? `(${t('est_abbr')})` : ''}</span>
                     <span className={s.hours_verified ? 'badge ok' : 'badge warn'}>
-                      {s.hours_verified ? `🕒 ${s.opening_hours}` : s.opening_hours ? `ℹ️ ${s.opening_hours}` : 'Horaires à vérifier'}
+                      {s.hours_verified ? `🕒 ${s.opening_hours}` : s.opening_hours ? `ℹ️ ${s.opening_hours}` : t('hours_to_verify')}
                     </span>
                     {s.planned_time_slot && <span className="badge ok">⏰ {s.planned_time_slot}</span>}
                     {s.weather_warning && <span className="badge warn">🌤️ {s.weather_warning}</span>}
-                    {idx > 0 && (
+                    {s.walk_from_prev_m > 0 && (
                       <span className="badge">
-                        🚶 {s.walk_from_prev_min} min ({s.walk_from_prev_m} m · {s.leg_transport} {s.leg_cost_mad} DH)
+                        🚶 {s.walk_from_prev_min} {t('minutes_abbr')} ({s.walk_from_prev_m} m · {s.leg_transport} {s.leg_cost_mad} {t('currency')})
                       </span>
                     )}
                   </div>
@@ -762,18 +909,23 @@ export default function App() {
                   {s.local_tip && <div className="local-tip">💡 {s.local_tip}</div>}
 
                   <div className="stop-actions">
-                    <WalkingDirections from={idx && itinerary.stops[idx - 1].day === s.day ? itinerary.stops[idx - 1] : origin} to={s} />
+                    <WalkingDirections
+                      from={idx && itinerary.stops[idx - 1].day === s.day ? itinerary.stops[idx - 1] : origin}
+                      to={s}
+                      language={language}
+                      onDirections={(from, to) => buildDirectRoute(from, to, 'foot')}
+                    />
                     <button type="button" onClick={() => toggleLock(s.poi_id)}>
-                      {lockedIds.includes(s.poi_id) ? '🔒 Verrouillé' : '🔓 Verrouiller'}
+                      {lockedIds.includes(s.poi_id) ? `🔒 ${t('locked')}` : `🔓 ${t('lock')}`}
                     </button>
-                    <button type="button" onClick={() => handleSwapStop(s.poi_id)}>🔄 Remplacer</button>
+                    <button type="button" onClick={() => handleSwapStop(s.poi_id)}>🔄 {t('replace')}</button>
                     {s.audio_story && (
                       <button type="button" onClick={() => handleAudio(s)}>
-                        {speakingId === s.poi_id ? '⏹ Stop' : '🔊 Audio'}
+                        {speakingId === s.poi_id ? `⏹ ${t('stop')}` : `🔊 ${t('audio')}`}
                       </button>
                     )}
                     <button type="button" disabled={feedbackSent[s.poi_id]} onClick={() => handleReport(s.poi_id)}>
-                      {feedbackSent[s.poi_id] ? '✓ Signalé' : 'Signaler erreur'}
+                      {feedbackSent[s.poi_id] ? `✓ ${t('reported')}` : t('report_error')}
                     </button>
                   </div>
                 </div>
@@ -783,7 +935,7 @@ export default function App() {
         </aside>
 
         <section className="map-pane">
-          <MapView origin={origin} originAccuracy={originAccuracy} onOriginPick={point => {clearRoute(); setOrigin(point); setOriginAccuracy(null); setPlanNotice(null);}} selected={selected} onPlacePick={choosePlace} pois={pois} itinerary={itinerary} />
+          <MapView language={language} origin={origin} originAccuracy={originAccuracy} onOriginPick={point => {clearRoute(); setOrigin(point); setOriginSource('picked'); setOriginAccuracy(null); setPlanNotice(null);}} selected={selected} onPlacePick={choosePlace} pois={pois} itinerary={itinerary} />
         </section>
       </main>
     </div></>

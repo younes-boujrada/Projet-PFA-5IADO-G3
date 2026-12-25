@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { i18n } from './i18n';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -22,63 +23,43 @@ import '@fontsource-variable/manrope';
 import './home.css';
 import { eventDate } from './eventDate';
 
-const ideas = [
-  'A day in Casablanca for 200 MAD',
-  'Romantic evening by the ocean',
-  "Discover Casablanca\'s hidden gems",
-  'Explore Art Deco architecture',
-  'Best places to eat with friends',
+const IDEAS = [0, 1, 2, 3, 4];
+
+const CATEGORIES = [
+  { key: 'restaurants', Icon: Utensils, filter: { section: 'restaurants' }, image: 'restaurant' },
+  { key: 'events', Icon: CalendarDays, filter: null, image: 'concert' },
+  { key: 'activities', Icon: Footprints, filter: { section: 'activities' }, image: 'parc_ligue_arabe' },
+  { key: 'things_to_do', Icon: Compass, filter: { section: 'things_to_do' }, image: 'habous' },
+  { key: 'museums', Icon: Landmark, filter: { section: 'museums' }, image: 'musee_judaisme' },
+  { key: 'cafes', Icon: Coffee, filter: { category: 'cafe' }, image: 'cafe' },
+  { key: 'beaches_nature', Icon: Waves, filter: { categories: ['beach', 'park'] }, image: 'ain_diab' },
+  { key: 'shopping', Icon: ShoppingBag, filter: { category: 'shopping' }, image: 'morocco_mall' },
 ];
-const categories = [
-  ['Restaurants', Utensils, { section: 'restaurants' }],
-  ['Events', CalendarDays, null],
-  ['Activities', Footprints, { section: 'activities' }],
-  ['Things to do', Compass, { section: 'things_to_do' }],
-  ['Museums & Culture', Landmark, { section: 'museums' }],
-  ['Cafés', Coffee, { category: 'cafe' }],
-  ['Beaches & Nature', Waves, { categories: ['beach', 'park'] }],
-  ['Shopping', ShoppingBag, { category: 'shopping' }],
+
+const PLACES = [
+  {
+    key: 'place_0',
+    captionKey: 'place_0_caption',
+    image: 'skyline',
+    filter: { place: { id: 'casa_04822', name: 'Mosque Hassan II, Casablanca, Morocco', lat: 33.595588, lon: -7.614443, zone: 'Casa Port/Centre', category: 'attraction' } },
+  },
+  {
+    key: 'place_1',
+    captionKey: 'place_1_caption',
+    image: 'ain_diab',
+    filter: { place: { id: 'casa_04120', name: 'Corniche', lat: 33.595793, lon: -7.677409, zone: 'Ain Diab', category: 'beach' } },
+  },
+  { key: 'place_2', captionKey: 'place_2_caption', image: 'habous', filter: { zone: 'Habous' } },
+  {
+    key: 'place_3',
+    captionKey: 'place_3_caption',
+    image: 'place_mohammed5',
+    filter: { place: { id: 'casa_04079', name: 'Mohammed V Square', lat: 33.591272, lon: -7.618485, zone: 'Gauthier', category: 'attraction' } },
+  },
 ];
-const categoryImages = {
-  Restaurants: 'restaurant',
-  Events: 'concert',
-  'Things to do': 'habous',
-  Cafés: 'cafe',
-  Activities: 'parc_ligue_arabe',
-  'Museums & Culture': 'musee_judaisme',
-  Shopping: 'morocco_mall',
-  'Beaches & Nature': 'ain_diab',
-};
-const places = [
-  [
-    'Hassan II Mosque',
-    'Atlantic waterfront',
-    'skyline',
-    { place: {"id": "casa_04822", "name": "Mosque Hassan II, Casablanca, Morocco", "lat": 33.595588, "lon": -7.614443, "zone": "Casa Port/Centre", "category": "attraction"} },
-  ],
-  ['Ain Diab Corniche', 'Along the coast', 'ain_diab', { place: {"id": "casa_04120", "name": "Corniche", "lat": 33.595793, "lon": -7.677409, "zone": "Ain Diab", "category": "beach"} }],
-  ['Quartier Habous', 'Heritage quarter', 'habous', { zone: 'Habous' }],
-  [
-    'Place Mohammed V',
-    'Architecture & city life',
-    'place_mohammed5',
-    { place: {"id": "casa_04079", "name": "Mohammed V Square", "lat": 33.591272, "lon": -7.618485, "zone": "Gauthier", "category": "attraction"} },
-  ],
-];
-const steps = [
-  [
-    'Tell us what you love',
-    'Describe your interests, available time, and budget in your own words.',
-  ],
-  [
-    'Let AI plan your adventure',
-    'Build a route through real Casablanca locations that fits your time and budget.',
-  ],
-  [
-    'Explore with confidence',
-    'Follow your map with transport guidance, local recommendations, and audio stories.',
-  ],
-];
+
+const STEPS = ['step1', 'step2', 'step3'];
+
 function Brand() {
   return (
     <span className="cf-brand">
@@ -89,24 +70,27 @@ function Brand() {
     </span>
   );
 }
+
 function Language({ language, setLanguage }) {
+  const label = i18n(language, 'language', 'Language');
   return (
-    <label className="cf-lang" title="Itinerary language">
+    <label className="cf-lang" title={label}>
       <Globe2 size={16} />
       <select
-        aria-label="Itinerary language"
+        aria-label={label}
         value={language}
         onChange={(e) => setLanguage(e.target.value)}
       >
         {['fr', 'en', 'ar', 'darija'].map((l) => (
           <option key={l} value={l}>
-            {l.toUpperCase()}
+            {i18n(language, `lang_${l}`, l.toUpperCase())}
           </option>
         ))}
       </select>
     </label>
   );
 }
+
 export default function Home({
   openPlanner,
   freeText,
@@ -120,15 +104,16 @@ export default function Home({
   selectTrail,
   setBudgetMad,
 }) {
-  const [solid, setSolid] = useState(false),
-    [menu, setMenu] = useState(false);
+  const [solid, setSolid] = useState(false);
+  const [menu, setMenu] = useState(false);
   const input = useRef(null);
-  useEffect(() => {
-    const scroll = () => setSolid(window.scrollY > 30);
-    scroll();
-    window.addEventListener('scroll', scroll, { passive: true });
-    return () => window.removeEventListener('scroll', scroll);
-  }, []);
+  const rootRef = useRef(null);
+
+  const tr = (key, fallback = '') => i18n(language, key, fallback);
+  const htmlLang = language === 'ar' || language === 'darija' ? 'ar-MA' : language === 'en' ? 'en' : 'fr';
+  const htmlDir = language === 'ar' || language === 'darija' ? 'rtl' : 'ltr';
+  const dateLocale = { fr: 'fr-FR', en: 'en-GB', ar: 'ar-MA', darija: 'ar-MA' }[language] || 'en-GB';
+
   const go = (id) => {
     setMenu(false);
     document.getElementById(id)?.scrollIntoView();
@@ -137,36 +122,38 @@ export default function Home({
     go('trip-search');
     input.current?.focus({ preventScroll: true });
   };
+
   const nav = [
-    ['Home', () => go('home')],
-    ['Explore', () => go('explore')],
-    ['Restaurants', () => openPlanner({ section: 'restaurants' })],
-    ['Activities', () => openPlanner({ section: 'activities' })],
-    ['Events', () => go('events')],
-    ['Museums', () => openPlanner({ section: 'museums' })],
-    ['AI Trip Planner', focusPlanner],
+    ['home', () => go('home')],
+    ['explore', () => go('explore')],
+    ['nav_restaurants', () => openPlanner({ section: 'restaurants' })],
+    ['nav_activities', () => openPlanner({ section: 'activities' })],
+    ['nav_events', () => go('events')],
+    ['nav_museums', () => openPlanner({ section: 'museums' })],
+    ['nav_planner', focusPlanner],
   ];
+
   return (
-    <div className="cf" lang="en">
+    <div className="cf" ref={rootRef} lang={htmlLang} dir={htmlDir}>
       <header className={'cf-header ' + (solid || menu ? 'solid' : '')}>
         <div className="cf-nav">
-          <a href="#home" aria-label="Casa Fjib home">
+          <a href="#home" aria-label={tr('home_aria', 'Casa Fjib home')}>
             <Brand />
           </a>
-          <nav aria-label="Main navigation" className={menu ? 'opened' : ''}>
-            {nav.map(([name, act]) => (
-              <button key={name} onClick={act}>
-                {name}
+          <nav aria-label={tr('main_nav_aria', 'Main navigation')} className={menu ? 'opened' : ''}>
+            {nav.map(([key, act]) => (
+              <button key={key} onClick={act}>
+                {tr(key)}
               </button>
             ))}
           </nav>
           <Language {...{ language, setLanguage }} />
           <button className="cf-action top-action" onClick={focusPlanner}>
-            Plan my trip <ArrowUpRight size={16} />
+            {tr('plan_my_trip')} <ArrowUpRight size={16} />
           </button>
           <button
             className="cf-menu"
-            aria-label={menu ? 'Close menu' : 'Open menu'}
+            aria-label={menu ? tr('close_menu', 'Close menu') : tr('open_menu', 'Open menu')}
             aria-expanded={menu}
             onClick={() => setMenu(!menu)}
           >
@@ -180,20 +167,16 @@ export default function Home({
             className="cf-sky"
             src="/casa/skyline.webp"
             alt=""
-            fetchPriority="high"
+            fetchpriority="high"
           />
           <div className="cf-inner cf-hero-body">
-            <div className="cf-kicker">YOUR CITY. YOUR ADVENTURE.</div>
+            <div className="cf-kicker">{tr('kicker', 'YOUR CITY. YOUR ADVENTURE.')}</div>
             <h1>
               Casablanca,
               <br />
-              <em>beyond the ordinary.</em>
+              <em>{tr('hero_h1', 'beyond the ordinary.')}</em>
             </h1>
-            <p>
-              Discover hidden gems, iconic landmarks, authentic food, and
-              unforgettable experiences. Let AI create your perfect Casablanca
-              adventure.
-            </p>
+            <p>{tr('hero_p')}</p>
             <form
               id="trip-search"
               className="cf-search"
@@ -213,73 +196,72 @@ export default function Home({
                   dir="auto"
                   required
                   maxLength={400}
-                  aria-label="Describe your perfect day"
+                  aria-label={tr('search_aria', 'Describe your ideal day in Casablanca')}
                   value={freeText}
                   onChange={(e) => setFreeText(e.target.value)}
-                  placeholder="Tell us what your perfect day in Casablanca looks like..."
+                  placeholder={tr('search_placeholder')}
                 />
               </label>
               <button className="cf-action">
-                Find matches <ArrowRight size={17} />
+                {tr('find_matches')} <ArrowRight size={17} />
               </button>
             </form>
             <div className="cf-ideas">
-              {ideas.map((idea, i) => (
-                <button
-                  key={idea}
-                  onClick={() => {
-                    setFreeText(idea);
-                    if (!i) setBudgetMad(200);
-                    input.current?.focus({ preventScroll: true });
-                  }}
-                >
-                  {idea}
-                </button>
-              ))}
+              {IDEAS.map((i) => {
+                const label = tr(`idea_${i}`);
+                return (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      setFreeText(label);
+                      if (!i) setBudgetMad(200);
+                      input.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
             <button className="cf-settings" onClick={() => openPlanner()}>
-              <SlidersHorizontal size={15} /> Trip preferences
+              <SlidersHorizontal size={15} /> {tr('settings')}
             </button>
           </div>
           <div className="cf-caption">
-            <MapPin size={14} /> Hassan II Mosque · Casablanca, Morocco
+            <MapPin size={14} /> {tr('hero_caption')}
           </div>
         </section>
         <div className="cf-inner">
           <section id="explore" className="cf-section">
-            <h2>Find your kind of Casablanca</h2>
-            <p>Whatever your mood, there's always something to discover.</p>
+            <h2>{tr('discover_title')}</h2>
+            <p>{tr('whatever')}</p>
             <div className="cf-categories">
-              {categories.map(([name, Icon, filter]) => (
-                <div key={name}>
-                  {categoryImages[name] && (
+              {CATEGORIES.map(({ key, Icon, filter, image }) => (
+                <div key={key}>
+                  {image && (
                     <img
                       loading="lazy"
                       alt=""
                       className="cf-cat-photo"
-                      src={'/casa/' + categoryImages[name] + '.webp'}
+                      src={'/casa/' + image + '.webp'}
                     />
                   )}
-                  <button
-                    onClick={() =>
-                      filter ? openPlanner(filter) : go('events')
-                    }
-                  >
+                  <button onClick={() => (filter ? openPlanner(filter) : go('events'))}>
                     <Icon />
-                    <strong>{name}</strong>
+                    <strong>{tr(`category_${key}`)}</strong>
                     <ArrowUpRight size={14} />
                   </button>
-                  {name === 'Restaurants' && (
+                  {key === 'restaurants' && (
                     <div className="cf-meals">
                       {[
-                        ['Breakfast & Brunch', 'breakfast_brunch'],
-                        ['Lunch & Dinner', 'lunch_dinner'],
-                      ].map(([label, meal]) => (
+                        ['meal_breakfast_brunch', 'breakfast_brunch'],
+                        ['meal_lunch_dinner', 'lunch_dinner'],
+                      ].map(([labelKey, meal]) => (
                         <button
                           key={meal}
                           onClick={() => openPlanner({ ...filter, meal })}
                         >
-                          {label}
+                          {tr(labelKey)}
                         </button>
                       ))}
                     </div>
@@ -290,18 +272,18 @@ export default function Home({
           </section>
           <section className="cf-section">
             <div className="cf-heading">
-              <h2>Discover Casablanca</h2>
+              <h2>{tr('discover_casablanca')}</h2>
               <button onClick={() => openPlanner()}>
-                Explore all places <ArrowRight size={16} />
+                {tr('explore_all')} <ArrowRight size={16} />
               </button>
             </div>
             <div className="cf-places">
-              {places.map(([name, caption, img, f]) => (
-                <button key={name} onClick={() => openPlanner(f)}>
-                  <img src={'/casa/' + img + '.webp'} loading="lazy" alt="" />
+              {PLACES.map(({ key, captionKey, image, filter }) => (
+                <button key={key} onClick={() => openPlanner(filter)}>
+                  <img src={'/casa/' + image + '.webp'} loading="lazy" alt="" />
                   <span>
-                    <small>{caption}</small>
-                    <b>{name}</b>
+                    <small>{tr(captionKey)}</small>
+                    <b>{tr(key)}</b>
                   </span>
                   <ArrowUpRight />
                 </button>
@@ -309,111 +291,95 @@ export default function Home({
             </div>
           </section>
           <section className="cf-section">
-            <h2>How Casa Fjib works</h2>
+            <h2>{tr('how_works')}</h2>
             <div className="cf-three">
-              {steps.map(([title, body], i) => (
-                <article key={title}>
+              {STEPS.map((step, i) => (
+                <article key={step}>
                   <small>0{i + 1}</small>
-                  <h3>{title}</h3>
-                  <p>{body}</p>
+                  <h3>{tr(`${step}_title`)}</h3>
+                  <p>{tr(`${step}_body`)}</p>
                 </article>
               ))}
             </div>
           </section>
           <section id="events" className="cf-section">
-            <h2>Upcoming events</h2>
+            <h2>{tr('events_title')}</h2>
             <div aria-live="polite">
               {events?.error || health?.status === 'offline' ? (
-                <p>The events calendar is currently unavailable.</p>
+                <p>{tr('events_unavailable')}</p>
               ) : !events ? (
-                <p className="cf-loading">Loading Casablanca’s calendar…</p>
+                <p className="cf-loading">{tr('events_loading')}</p>
               ) : events.events?.length ? (
                 <div className="cf-three">
                   {events.events.map((e, i) => (
                     <article key={i}>
-                      <small>{eventDate(e)}</small>
+                      <small>{eventDate(e, dateLocale)}</small>
                       <h3>{e.title}</h3>
-                      <p>
-                        {[e.location, e.source].filter(Boolean).join(' · ')}
-                      </p>
+                      <p>{[e.location, e.source].filter(Boolean).join(' · ')}</p>
                       {e.url && (
                         <a href={e.url} target="_blank" rel="noreferrer">
-                          View event details ↗
+                          {tr('view_event')} ↗
                         </a>
                       )}
                     </article>
                   ))}
                 </div>
               ) : (
-                <p>No upcoming events are listed.</p>
+                <p>{tr('events_no_events')}</p>
               )}
             </div>
           </section>
           <section className="cf-section">
-            <h2>Curated experiences</h2>
+            <h2>{tr('curated_title')}</h2>
             {trails.length ? (
               <div className="cf-three">
-                {trails.map((t) => (
-                  <article key={t.id}>
+                {trails.map((trail) => (
+                  <article key={trail.id}>
                     <small>
-                      {t.zone} · {t.duration_min} min
+                      {trail.zone} · {trail.duration_min} min
                     </small>
-                    <h3>{t.title}</h3>
-                    <p lang="fr">{t.story_fr}</p>
-                    <button onClick={() => selectTrail(t)}>
-                      Explore trail <ArrowRight size={16} />
+                    <h3>{trail.title}</h3>
+                    <p lang="fr">{trail.story_fr}</p>
+                    <button onClick={() => selectTrail(trail)}>
+                      {tr('explore_trail')} <ArrowRight size={16} />
                     </button>
                   </article>
                 ))}
               </div>
             ) : (
-              <p>
-                {health
-                  ? 'Curated trails are currently unavailable.'
-                  : 'Loading curated trails…'}
-              </p>
+              <p>{health ? tr('curated_unavailable') : tr('curated_loading')}</p>
             )}
           </section>
           <section className="cf-section cf-about" id="about">
-            <h2>Why Casa Fjib?</h2>
+            <h2>{tr('about_title')}</h2>
             <div>
-              <h3>Nearly 5,000 real places, one city.</h3>
-              <p>
-                Plan in French, Arabic, Darija or English. Casa Fjib builds a
-                personal itinerary around your budget, the weather and your
-                Halal preferences.
-              </p>
-              <p>
-                Find real public transport stops, follow your interactive map
-                and hear the stories behind the places you visit.
-              </p>
+              <h3>{tr('about_near5k')}</h3>
+              <p>{tr('about_plan')}</p>
+              <p>{tr('about_transport')}</p>
             </div>
           </section>
         </div>
         <section className="cf-cta">
-          <h2>Your next adventure is closer than you think.</h2>
-          <p>Rediscover your city, one experience at a time.</p>
+          <h2>{tr('cta_title')}</h2>
+          <p>{tr('cta_p')}</p>
           <button className="cf-action" onClick={focusPlanner}>
-            Start exploring Casablanca <Navigation size={16} />
+            {tr('start_exploring')} <Navigation size={16} />
           </button>
         </section>
       </main>
       <footer className="cf-inner">
         <Brand />
-        <p>Your local guide to Casablanca.</p>
+        <p>{tr('footer_tagline')}</p>
         <div>
-          <a href="#explore">Explore</a>
-          <button onClick={focusPlanner}>AI Trip Planner</button>
-          <a href="#about">About Casa Fjib</a>
+          <a href="#explore">{tr('footer_explore')}</a>
+          <button onClick={focusPlanner}>{tr('nav_planner')}</button>
+          <a href="#about">{tr('footer_about')}</a>
           <Language {...{ language, setLanguage }} />
-          <a href="/casa/credits.html">Photo credits</a>
+          <a href="/casa/credits.html">{tr('footer_credits')}</a>
         </div>
         <details>
-          <summary>Contact</summary>
-          <p>
-            For a correction to a place, open its itinerary stop and choose
-            “Signaler erreur” to send feedback to Casa Fjib.
-          </p>
+          <summary>{tr('contact')}</summary>
+          <p>{tr('correction')}</p>
         </details>
         <small>© {new Date().getFullYear()} Casa Fjib</small>
       </footer>

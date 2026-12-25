@@ -277,3 +277,28 @@ def test_traveller_modes_are_wired():
         assert acc.status_code == 200
         assert any("accessibilité" in w.lower() for w in acc.json()["warnings"])
         assert all(s["category"] != "beach" for s in acc.json()["stops"])
+
+
+def test_direct_route_from_position_to_destination():
+    with TestClient(app) as client:
+        r = client.post(
+            "/api/route",
+            json={
+                "start_lat": 33.5324,
+                "start_lon": -7.6519,
+                "dest_lat": 33.5835,
+                "dest_lon": -7.6338,
+                "dest_name": "Just Eat",
+                "dest_zone": "Maarif",
+                "dest_category": "restaurant",
+                "transport": "foot",
+            },
+        )
+        assert r.status_code == 200
+        d = r.json()
+        assert len(d["stops"]) == 1
+        assert d["stops"][0]["name"] == "Just Eat"
+        assert d["stops"][0]["walk_from_prev_m"] > 0
+        assert d["stops"][0]["walk_from_prev_min"] > 0
+        assert len(d["polyline_coords"]) >= 2
+        assert d["llm_provider"] == "direct_route"

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { COARSE_ACCURACY_M } from './geolocation';
+import { i18n } from './i18n';
 
 const CAT_COLORS = {
   museum: '#7c3aed',
@@ -24,7 +25,7 @@ const empty = [];
 const MAX_ACCURACY_RADIUS_M = 100000;
 export const hasPin = p => Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat)<=90 && Math.abs(p.lon)<=180;
 
-export default function MapView({ origin=center, originAccuracy=null, onOriginPick, selected, onPlacePick, pois=empty, itinerary,
+export default function MapView({ language='fr', origin=center, originAccuracy=null, onOriginPick, selected, onPlacePick, pois=empty, itinerary,
   results, activeId, onResultPick }) {
   const pins = useRef(new Map());
   const onPin = useRef(onResultPick);
@@ -100,8 +101,8 @@ export default function MapView({ origin=center, originAccuracy=null, onOriginPi
       weight: 3,
     })
       .bindPopup(accuracy && accuracy > COARSE_ACCURACY_M
-        ? 'Point de départ approximatif (cliquez sur la carte pour le déplacer)'
-        : 'Point de départ (cliquez sur la carte pour déplacer)')
+        ? i18n(language, 'map_origin_approx', 'Point de départ approximatif (cliquez sur la carte pour le déplacer)')
+        : i18n(language, 'map_origin', 'Point de départ (cliquez sur la carte pour déplacer)'))
       .addTo(map);
 
     // Follow the start point (e.g. after geolocation) so it is not off-screen.
@@ -111,7 +112,7 @@ export default function MapView({ origin=center, originAccuracy=null, onOriginPi
     } else {
       map.setView([origin.lat, origin.lon], Math.max(map.getZoom(), 14));
     }
-  }, [origin, originAccuracy, results]);
+  }, [origin, originAccuracy, results, language]);
 
   useEffect(() => {
     if (!layerPois.current) return;
@@ -120,7 +121,9 @@ export default function MapView({ origin=center, originAccuracy=null, onOriginPi
       const title = document.createElement('strong');
       title.textContent = selected.name;
       L.marker([selected.lat, selected.lon]).addTo(layerPois.current).bindPopup(title).openPopup();
-      mapRef.current.setView([selected.lat, selected.lon], 16);
+      if (!itinerary?.stops?.length) {
+        mapRef.current.setView([selected.lat, selected.lon], 16);
+      }
       return;
     }
     // Render up to 350 POIs at once for snappy mobile performance
@@ -167,14 +170,14 @@ export default function MapView({ origin=center, originAccuracy=null, onOriginPi
         iconAnchor: [13, 13],
       });
       const description = document.createElement('span');
-      description.textContent = `${i + 1}. ${s.name} · ${s.visit_min} min · ${s.zone}`;
+      description.textContent = `${i + 1}. ${s.name} · ${s.visit_min} ${i18n(language, 'minutes_abbr', 'min')} · ${s.zone}`;
       L.marker([s.lat, s.lon], { icon })
         .bindPopup(description)
         .addTo(layerRoute.current);
     });
 
     mapRef.current.fitBounds(line.getBounds(), { padding: [40, 40] });
-  }, [itinerary, pois, selected]);
+  }, [itinerary, pois, selected, language]);
 
   useEffect(() => {
     if (!results || !mapRef.current) return;

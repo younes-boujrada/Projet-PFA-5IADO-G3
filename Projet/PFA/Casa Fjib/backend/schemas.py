@@ -133,3 +133,17 @@ class FeedbackRequest(BaseModel):
     poi_id: str = Field(..., min_length=3, max_length=40)
     field: Literal["opening_hours", "price", "location", "closed", "other"]
     correction: str = Field(..., min_length=2, max_length=250)
+    language: LanguageType = "fr"
+
+
+class DirectRouteRequest(BaseModel):
+    start_lat: float = Field(..., ge=33.40, le=33.75)
+    start_lon: float = Field(..., ge=-7.85, le=-7.35)
+    dest_lat: float = Field(..., ge=33.40, le=33.75)
+    dest_lon: float = Field(..., ge=-7.85, le=-7.35)
+    dest_id: str | None = Field(default=None, max_length=64)
+    dest_name: str = Field(default="Destination", min_length=1, max_length=160)
+    dest_zone: str = Field(default="Casablanca", max_length=80)
+    dest_category: str = Field(default="attraction", max_length=60)
+    transport: Literal["foot", "tram", "taxi"] = "foot"
+    language: LanguageType = "fr"

@@ -2,6 +2,8 @@
 
 **PFA n°32** · **Binôme :** Boujrada Younes (Front-end, Carte & Data) · Maldani Mostafa (Back-end & Agent IA)
 
+> **New here?** See **[`README_INSTALL.md`](README_INSTALL.md)** for a complete step-by-step installation and run guide (Windows, macOS/Linux, Docker, tests, troubleshooting).
+
 ## Quick Start (Local)
 
 ### One-click launcher (recommended, incl. laptop geolocation)
@@ -59,7 +61,7 @@ Full guide with Windows/macOS/Linux commands, phone/LAN access, offline notes an
 5. **On a phone / another device on the same Wi-Fi:** `npm run dev -- --host 0.0.0.0`, then open `http://<PC-IP>:5173`. Browsers only allow geolocation on `localhost`/HTTPS, so over plain LAN HTTP "Créer un itinéraire" falls back to the zone centre with a notice; the itinerary is still generated.
 6. **Precise location on a laptop/desktop ("📍 Utiliser ma position actuelle"):** needs the OS location service enabled (Windows: Settings → Privacy & security → Location → *Location services* + *Let desktop apps access your location*, or `fix-location.bat`) in addition to the browser's site permission, **and** a device that can locate itself via Wi-Fi or GPS. On a laptop with Wi-Fi on, expect `Position trouvée (±20–150 m)` after allowing the browser (+ Windows/macOS if asked). Without OS permission or on a wired desktop with neither Wi-Fi nor GPS, Chrome returns a coarse network fix (±5–50 km) or times out; the app shows the accuracy, draws the uncertainty circle and retries a coarse request. Laptop steps: [`docs/LAPTOP_QUICKSTART.md`](docs/LAPTOP_QUICKSTART.md); diagnosis and evidence: [`docs/GEOLOCATION_DIAGNOSTIC.md`](docs/GEOLOCATION_DIAGNOSTIC.md).
 7. **Docker alternative:** `cp .env.example .env && docker compose up --build` → `http://localhost:5173`.
-8. **Verify:** `python -m pytest -q` (63 tests), `cd frontend && npm test` (15 tests) and `python eval/run_eval.py`.
+8. **Verify:** `python -m pytest -q` (64 tests), `cd frontend && npm test` (15 tests) and `python eval/run_eval.py`.
 
 ## Models Used
 

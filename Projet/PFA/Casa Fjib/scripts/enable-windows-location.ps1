@@ -66,6 +66,9 @@ try {
     }
 
     $svc = Get-Service -Name lfsvc -ErrorAction Stop
+    if ($svc.StartType -eq 'Disabled') {
+        Set-Service -Name lfsvc -StartupType Manual -ErrorAction Stop
+    }
     if ($svc.Status -eq 'Running') {
         Restart-Service -Name lfsvc -Force -ErrorAction Stop
     } else {

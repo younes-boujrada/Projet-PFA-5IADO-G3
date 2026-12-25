@@ -11,5 +11,10 @@ export default defineConfig({
     proxy: {
       '/api': apiTarget
     }
+  },
+  preview: {
+    proxy: {
+      '/api': apiTarget
+    }
   }
 })

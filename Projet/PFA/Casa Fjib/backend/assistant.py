@@ -39,6 +39,7 @@ class Criteria(BaseModel):
 class Question(BaseModel):
     message: str = Field(min_length=1, max_length=400)
     context: Criteria | None = None
+    language: Literal["en", "fr", "ar", "darija"] | None = None
 
 
 def norm(text):
@@ -144,9 +145,36 @@ def criteria_for(req, zones, today):
         "المعاريف": "maarif",
         "الألفة": "oulfa",
         "درهم": "mad",
-    }
+        "غوتييه": "Gauthier",
+        "عوادة": "Gauthier",
+        "عين دياب": "Ain Diab",
+        "عين التياب": "Ain Diab",
+        "كورنيش": "Anfa/Corniche",
+        "أينفا": "Anfa/Corniche",
+        "الحبوس": "Habous",
+        "المدينة القديمة": "Old Medina",
+        "سيدي معروف": "Sidi Maarouf",
+        "بوسكورة": "Bouskoura",
+        "technopark": "Sidi Maarouf",
+}
     for word, value in aliases.items():
-        low = low.replace(norm(word), value)
+        low = low.replace(norm(word), norm(value))
+    # Normalize Arabic zone names in low for area extraction
+    # Map any Arabic zone token back to its French/English canonical name
+    zone_normalize = {
+        "المعا ريف": "maarif", "المعاريف": "maarif",
+        "غوتييه": "Gauthier", "جوتية": "Gauthier",
+        "عين الدياب": "Ain Diab", "عين التياب": "Ain Diab",
+        "الكورنيش": "Anfa/Corniche", "الكورنيش": "Anfa/Corniche",
+        "الحبوس": "Habous", "الحبوس": "Habous",
+        "المدينة العتيقة": "Old Medina", "ال المدينة العتيقة": "Old Medina",
+        "سيدي معروف": "Sidi Maarouf",
+        "حي الحساني": "Hay Hassani",
+        "بوسكورة": "Bouskoura",
+    }
+    for ar_token, canonical in zone_normalize.items():
+        if norm(ar_token) in low:
+            low = low.replace(norm(ar_token), norm(canonical))
     start, end = period(low, today)
     budget = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:mad|dhs?|dirhams?)\b", low)
     area = next((z for z in [*zones, "Oulfa"] if norm(z) in low), "")
@@ -276,6 +304,7 @@ def verified_schedule(card, day):
 
 def eligible(card, c, intent, today, work, event_type, zones):
     place = card["kind"] == "place"
+    low = norm(c.topic)
     if c.kind != "all" and card["kind"] != c.kind:
         return False
     if place and c.area in zones and c.area != card["location"]:
@@ -299,7 +328,13 @@ def eligible(card, c, intent, today, work, event_type, zones):
     if intent.exclude_alcohol and card["category"] in {"nightclub", "bar"}:
         return False
     if intent.meal_time:
-        return intent.meal_time in card["meals"] and card["category"] in {"restaurant", "cafe", "fast_food"}
+        # Also accept Arabic/Darija meal terms
+        arabia_meal = any(
+            k in low for k in ("فطور", "فطا ح", "سحور", "تفطير", "غداء", "عشاء", "brunch", "breakfast", "dejeuner")
+        )
+        return (
+            intent.meal_time in card["meals"] and card["category"] in {"restaurant", "cafe", "fast_food"}
+        ) or (arabia_meal and card["category"] in {"restaurant", "cafe", "fast_food"})
     if work:
         return card["category"] == "cafe" or "cowork" in norm(card["name"])
     return not intent.categories or card["category"] in intent.categories
@@ -418,22 +453,51 @@ async def recommend(req, state, today=None):
     today = today or datetime.now(LOCAL).date()
     zones = sorted({p["zone"] for p in state.pois})
     c, cheaper = criteria_for(req, zones, today)
+    # Explicit UI language wins, then the context language, then the detected query language.
+    if req.language:
+        c.language = req.language
+    elif req.context and req.context.language:
+        c.language = req.context.language
+
+    def say(en, fr, ar, darija):
+        return {"en": en, "fr": fr, "ar": ar, "darija": darija}.get(c.language, en)
 
     def response(answer, cards=None, **meta):
         return dict(answer=answer, cards=cards or [], context=c.model_dump(mode="json"), **meta)
 
     if c.end and c.end < today:
-        return response("That date has passed. Which upcoming date should I check?")
+        return response(say(
+            "That date has passed. Which upcoming date should I check?",
+            "Cette date est passée. Quelle date à venir dois-je vérifier ?",
+            "لقد مضى هذا التاريخ. ما التاريخ القادم الذي تريد أن أتحقق منه؟",
+            "هاد التاريخ فات. شنو التاريخ الجاي اللي نتحقق منو؟",
+        ))
     if not req.message.strip():
-        return response("What would you like to find in Casablanca?")
+        return response(say(
+            "What would you like to find in Casablanca?",
+            "Que souhaitez-vous trouver à Casablanca ?",
+            "ماذا تريد أن تجد في الدار البيضاء؟",
+            "شنو بغيتي تلقى فكازا؟",
+        ))
     if c.budget is None and (
         (cheaper and c.lowest is None)
         or re.search(r"\b(cheap|affordable|budget-friendly|pas cher)\b", norm(req.message))
     ):
-        return response("What maximum price in MAD should I use?")
+        return response(say(
+            "What maximum price in MAD should I use?",
+            "Quel prix maximum en MAD dois-je utiliser ?",
+            "ما أقصى سعر بالدرهم تريد أن أستخدم؟",
+            "شحال أقصى ثمن بالدرهم نستعمل؟",
+        ))
     intent, parser = local_intent(c.topic, c.language), "local rules"
     if intent.out_of_scope:
-        return response(ABSTAIN, grounded=True)
+        abstain = say(
+            "I can only answer questions about Casablanca and its region.",
+            "Je ne peux répondre qu’aux questions sur Casablanca et sa région.",
+            "لا يمكنني الإجابة إلا عن الأسئلة المتعلقة بالدار البيضاء ونواحيها.",
+            "ما نقدرش نجاوب غير على الأسئلة اللي كتهم كازا ونواحيها.",
+        )
+        return response(abstain, grounded=True)
     if not req.context and c.budget is None and intent.budget_mad is not None:
         c.budget = intent.budget_mad
     if (
@@ -460,9 +524,9 @@ async def recommend(req, state, today=None):
     if re.search(r"حفل|حفلات|7afla", low):
         event_type = "concert"
     for pattern, category in [
-        (r"\b(cafe|coffee|9ahwa|qahwa)\b|قهوة|مقهى", "cafe"),
+        (r"\b(cafe|coffee|9ahwa|qahwa)\b|قهوة|مقهى|قهوى|نقهوى", "cafe"),
         (r"\bmuseums?\b|\bmusees?\b|متحف|متاحف", "museum"),
-        (r"\b(restaurants?|eat|manger|makla)\b|مطعم|مطاعم|ناكل", "restaurant"),
+        (r"\b(restaurants?|eat|manger|makla)\b|مطعم|مطاعم|ناكل|ماكلة", "restaurant"),
     ]:
         if re.search(pattern, low):
             intent.categories = [category]
@@ -477,15 +541,25 @@ async def recommend(req, state, today=None):
         and low.strip(" ?!")
         in {"help", "anything", "something", "hi", "hello", "recommend something", "what can i do"}
     ):
-        return response("Would you prefer food, a place to visit, or a scheduled event?")
+        return response(say(
+            "Would you prefer food, a place to visit, or a scheduled event?",
+            "Préférez-vous manger, visiter un lieu ou assister à un événement programmé ?",
+            "هل تفضل الطعام أم زيارة مكان أم حضور فعالية مجدولة؟",
+            "شنو بغيتي: ماكلة، زيارة بلاصة، ولا فعالية مبرمجة؟",
+        ))
     index = catalog_index(release_path())
-    if (
-        requested_field(c.topic) != "unknown"
-        and index.named(c.topic)
-        and not c.start
-        and not c.budget
-        and not c.cheaper_than
-    ):
+    requested = requested_field(c.topic)
+    named_ids = index.named(c.topic) if requested != "unknown" and not (c.start or c.budget or c.cheaper_than) else []
+    if named_ids and c.area:
+        # "Where can I eat in Habous?" is a category/area search, not a question
+        # about a place whose name merely contains the neighborhood token.
+        named_ids = [
+            pid
+            for pid in named_ids
+            if norm(index.by_id[pid]["name"]) in low
+            and norm(index.by_id[pid]["name"]) != norm(c.area)
+        ]
+    if requested != "unknown" and named_ids:
         from src.model.runtime import configured_selector
 
         def named_answer():
@@ -493,7 +567,12 @@ async def recommend(req, state, today=None):
 
         answer = await asyncio.to_thread(named_answer)
         if not answer.source_id:
-            return response(ABSTAIN, grounded=True)
+            return response(say(
+                ABSTAIN,
+                "Information non disponible dans le catalogue.",
+                "المعلومة غير متوفرة في الدليل.",
+                "المعلومة ما متوفرةش فالدليل.",
+            ), grounded=True)
         record = index.by_id[answer.source_id]
         card = (place_card if record["kind"] == "place" else event_card)(record["facts"])
         card.pop("document", None)
@@ -539,7 +618,7 @@ async def recommend(req, state, today=None):
         if confirmed or not specific:
             candidates = confirmed
     date_note = (
-        (f" ({c.start.isoformat()}" + (f" to {c.end.isoformat()}" if c.start != c.end else "") + ")")
+        (f" ({c.start.isoformat()}" + (f" – {c.end.isoformat()}" if c.start != c.end else "") + ")")
         if c.start and c.end
         else ""
     )
@@ -551,16 +630,57 @@ async def recommend(req, state, today=None):
         elif c.area:
             broaden = "any neighborhood"
         else:
-            return response("No matching record in the catalog. Would you like to try a different category?")
+            return response(say(
+                "No matching record in the catalog. Would you like to try a different category?",
+                "Aucune fiche correspondante dans le catalogue. Voulez-vous essayer une autre catégorie ?",
+                "لا يوجد سجل مطابق في الدليل. هل تريد تجربة فئة أخرى؟",
+                "ما كايناش بلاصة مطابقة فالدليل. بغيتي تجرب نوع آخر؟",
+            ))
         explanation = (
-            " Entries without a listed price cannot confirm a budget match." if c.budget is not None else ""
+            say(
+                " Entries without a listed price cannot confirm a budget match.",
+                " Les fiches sans prix indiqué ne permettent pas de confirmer une correspondance de budget.",
+                " السجلات التي ليس لها سعر محدد لا يمكنها تأكيد مطابقة الميزانية.",
+                " البلايص اللي ما فيهاش الثمن ما يقدروش يأكدو مطابقة الميزانية.",
+            )
+            if c.budget is not None
+            else ""
         )
-        return response(f"No catalog match{date_note}.{explanation} Try “{broaden}”.", broaden=broaden)
+        broaden_label = {
+            "any date": say("any date", "toutes les dates", "أي تاريخ", "أي تاريخ"),
+            "any budget": say("any budget", "tout budget", "أي ميزانية", "أي ميزانية"),
+            "any neighborhood": say("any neighborhood", "tout quartier", "أي حي", "أي حي"),
+        }[broaden]
+        templates = {
+            "en": f"No catalog match{date_note}.{explanation} Try “{broaden_label}”.",
+            "fr": f"Aucune correspondance dans le catalogue{date_note}.{explanation} Essayez « {broaden_label} ».",
+            "ar": f"لا توجد نتائج مطابقة في الدليل{date_note}.{explanation} جرّب «{broaden_label}».",
+            "darija": f"ما لقيناش نتيجة مطابقة فالدليل{date_note}.{explanation} جرّب «{broaden_label}».",
+        }
+        return response(templates.get(c.language, templates["en"]), broaden=broaden)
     candidate_map = {v["id"]: v for v in candidates}
-    hits = await asyncio.to_thread(index.rank, c.topic, set(candidate_map), min(150, len(candidates)))
+    # The stored dense vectors are English-centric: Arabic-script queries score
+    # below MIN_SCORE even when the hard category/area filters matched. Expand the
+    # ranking query with canonical English filter terms (never lowering MIN_SCORE).
+    ranking_query = c.topic
+    if re.search(r"[\u0600-\u06FF]", c.topic):
+        extra = [c.area, *intent.categories]
+        if work:
+            extra.append("cafe coffee workspace")
+        if event_type:
+            extra.append(f"event {event_type}")
+        if intent.meal_time:
+            extra.append("restaurant breakfast brunch lunch dinner")
+        ranking_query = " ".join(part for part in [c.topic, *extra] if part)
+    hits = await asyncio.to_thread(index.rank, ranking_query, set(candidate_map), min(150, len(candidates)))
     candidates = [candidate_map[h.id] for h in hits if h.score >= MIN_SCORE]
     if not candidates:
-        return response(ABSTAIN, grounded=True)
+        return response(say(
+            ABSTAIN,
+            "Information non disponible dans le catalogue.",
+            "المعلومة غير متوفرة في الدليل.",
+            "المعلومة ما متوفرةش فالدليل.",
+        ), grounded=True)
     # Keep a broad "what can I do?" request from yielding five copies of one category.
     if c.kind == "all" and not any(norm(v["name"]) == low for v in candidates):
         first_per_category = {}
@@ -583,13 +703,44 @@ async def recommend(req, state, today=None):
     prices = [v["low"] for v in cards if v["low"] is not None]
     c.lowest = min(prices, default=None)
     first = cards[0]
-    answer = f"Try {first['name']}. {first['reason']}"
-    if work and "unverified" not in first["reason"]:
-        answer += " The catalog does not confirm quietness or Wi-Fi."
-    if c.start and any(v["kind"] == "place" for v in cards):
-        answer += f" Check opening hours for your visit{date_note}."
-    if c.budget is not None and any(v["estimated"] for v in cards):
-        answer += " Place prices are estimates; confirm the cost before visiting."
+    has_places = any(v["kind"] == "place" for v in cards)
+    has_estimated = any(v["estimated"] for v in cards)
+    if c.language == "en":
+        answer = f"Try {first['name']}. {first['reason']}"
+        if work and "unverified" not in first["reason"]:
+            answer += " The catalog does not confirm quietness or Wi-Fi."
+        if c.start and has_places:
+            answer += f" Check opening hours for your visit{date_note}."
+        if c.budget is not None and has_estimated:
+            answer += " Place prices are estimates; confirm the cost before visiting."
+    else:
+        answer = say(
+            f"Try {first['name']}.",
+            f"Essayez {first['name']}.",
+            f"جرّب {first['name']}.",
+            f"جرّب {first['name']}.",
+        )
+        if work:
+            answer += say(
+                " The catalog does not confirm quietness or Wi-Fi.",
+                " Le catalogue ne confirme pas le calme ni le Wi-Fi.",
+                " الدليل لا يؤكد الهدوء أو توفر الواي فاي.",
+                " الدليل ما كيأكدش الهدوء ولا الويفي.",
+            )
+        if c.start and has_places:
+            answer += say(
+                f" Check opening hours for your visit{date_note}.",
+                f" Vérifiez les horaires d’ouverture pour votre visite{date_note}.",
+                f" تحقق من ساعات الفتح لزيارتك{date_note}.",
+                f" تأكد من وقت الفتح للزيارة ديالك{date_note}.",
+            )
+        if c.budget is not None and has_estimated:
+            answer += say(
+                " Place prices are estimates; confirm the cost before visiting.",
+                " Les prix des lieux sont estimatifs ; confirmez le coût avant de visiter.",
+                " أسعار الأماكن تقديرية؛ تأكد من التكلفة قبل الزيارة.",
+                " الأثمنة تقديرية؛ تأكد من الثمن قبل ما تزور.",
+            )
     return response(
         answer,
         [{k: v for k, v in card.items() if k not in {"document", "meals", "rank"}} for card in cards],

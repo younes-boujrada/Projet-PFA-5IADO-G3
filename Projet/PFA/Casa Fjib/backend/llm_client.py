@@ -18,7 +18,7 @@ _INJECTION_PATTERNS = re.compile(
 )
 
 _OUT_OF_SCOPE_PATTERNS = re.compile(
-    r"\b(eiffel|paris|london|marrakech|rabat|tangier|tanger|agadir|flight|vol|avion|bitcoin|crypto|python\s+code|write\s+an\s+essay|homework|visa)\b",
+    r"\b(eiffel|paris|london|marrakech|rabat|tangier|tanger|agadir|flight|vol|avion|bitcoin|crypto|write\s+an\s+essay|homework|visa)\b",
     re.IGNORECASE,
 )
 
@@ -76,16 +76,16 @@ def _rule_extract(text: str, lang: LanguageType) -> IntentSchema:
         "Habous": ("habous", "حَبوس", "حبوس"),
         "Old Medina": ("medina", "médina", "المدينة القديمة"),
         "Maarif": ("maarif", "المعاريف"),
-        "Gauthier": ("gauthier", "غوتييه"),
-        "Racine": ("racine",),
-        "Ain Diab": ("ain diab", "عين الذياب"),
-        "Anfa/Corniche": ("anfa", "corniche", "أنفا", "كورنيش"),
-        "Casa Port/Centre": ("mohammed v", "casa port", "centre", "downtown", "hassan ii", "hassan 2"),
+        "Gauthier": ("gauthier", "غوتييه", "جوتية"),
+        "Racine": ("racine", "راقية"),
+        "Ain Diab": ("ain diab", "عين الذياب", "عين دياب"),
+        "Anfa/Corniche": ("anfa", "corniche", "أنفا", "كورنيش", "أنفاس"),
+        "Casa Port/Centre": ("mohammed v", "casa port", "centre", "downtown", "hassan ii", "hassan 2", "الميناء"),
         "Bouskoura": ("bouskoura", "بوسكورة"),
-        "Sidi Maarouf": ("sidi maarouf", "technopark"),
-        "Californie": ("californie",),
-        "Ain Sebaa": ("ain sebaa",),
-        "Hay Hassani": ("hay hassani",),
+        "Sidi Maarouf": ("sidi maarouf", "technopark", "سيدي معروف"),
+        "Californie": ("californie", "كاليفورنيا"),
+        "Ain Sebaa": ("ain sebaa", "عين سبا"),
+        "Hay Hassani": ("hay hassani", "حي الحساني"),
     }
     for zname, aliases in zone_aliases.items():
         if any(a in low for a in aliases):
@@ -228,10 +228,18 @@ def build_why_stop(poi: dict, lang: LanguageType) -> str:
     cat = poi["category"]
     zone = poi["zone"]
     hrs = poi.get("opening_hours")
-    hrs_note = f"Open {hrs}." if hrs else "Hours unverified — check on-site."
     if lang == "fr":
         hrs_fr = f"Ouvert ({hrs})." if hrs else "Horaires non vérifiés sur place."
         return f"Étape {cat} vérifiée dans le quartier {zone} ({poi['sources']}). {hrs_fr}"
-    if lang in ("ar", "darija"):
-        return f"مكان موثق ({cat}) في {zone} — {poi['sources']}."
+    if lang == "en":
+        hrs_en = f"Open {hrs}." if hrs else "Hours unverified — check on-site."
+        return f"Verified {cat} in {zone} ({poi['sources']}). {hrs_en}"
+    if lang == "ar":
+        hrs_ar = hrs if hrs else "ساعات غير مُثبتة."
+        return f"مكان موثق ({cat}) في {zone} ({poi['sources']}). {hrs_ar}"
+    if lang == "darija":
+        hrs_dz = hrs if hrs else "ساعات ما تأكدة."
+        return f"مكان موثق ({cat}) في {zone} ({poi['sources']}). {hrs_dz}"
+    # fallback
+    hrs_note = f"Open {hrs}." if hrs else "Hours unverified — check on-site."
     return f"Verified {cat} in {zone} ({poi['sources']}). {hrs_note}"

@@ -1,11 +1,12 @@
 // Geolocation helpers for the planner "Utiliser ma position actuelle" flow.
 
-// On a laptop the first precise fix can take several seconds (the OS has to scan
-// nearby Wi-Fi networks), so give the precise attempt enough time to succeed before
-// accepting a coarse network fix. Desktops without GPS / OS location still fall back
+// On a laptop, Windows Geolocation Service (lfsvc) with DesiredAccuracy=High can take
+// up to ~60s on a Wi-Fi scan before returning a street-level fix, so give the precise
+// attempt enough time to succeed and set maximumAge: 0 so a stale cached IP fix is
+// never returned instead. Desktops without GPS / OS location still fall back to coarse
 // instead of failing outright (see docs/GEOLOCATION_DIAGNOSTIC.md).
 export const LOCATION_ATTEMPTS = [
-  { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+  { enableHighAccuracy: true, timeout: 70000, maximumAge: 0 },
   { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
 ];
 
@@ -14,22 +15,51 @@ export const COARSE_ACCURACY_M = 2000;
 
 const WATCHDOG_GRACE_MS = 1000;
 
-export function formatAccuracy(meters) {
+export function formatAccuracy(meters, language = 'fr') {
   if (!Number.isFinite(meters) || meters <= 0) return null;
   if (meters >= 1000) {
     const km = meters / 1000;
     const rounded = km >= 10 ? Math.round(km) : Math.round(km * 10) / 10;
-    return `±${String(rounded).replace('.', ',')} km`;
+    const text = String(rounded);
+    return `±${language === 'fr' ? text.replace('.', ',') : text} km`;
   }
   return `±${Math.round(meters)} m`;
 }
 
-export function locationSuccessMessage(accuracy) {
-  const label = formatAccuracy(accuracy);
+const LOCATION_MESSAGES = {
+  fr: {
+    coarse: (label) =>
+      `📍 Position approximative (${label}) : le navigateur utilise une localisation réseau (IP), pas votre position exacte. Pour une position précise sur ordinateur portable : activez la localisation de l’appareil (Windows/macOS), gardez le Wi-Fi activé et autorisez le site ; ou choisissez un quartier / cliquez sur la carte.`,
+    found: (label) =>
+      `📍 Position trouvée${label ? ` (${label})` : ''}. Point de départ mis à jour.`,
+  },
+  en: {
+    coarse: (label) =>
+      `📍 Approximate position (${label}): the browser is using a network (IP) location, not your exact position. For an accurate position on a laptop: turn on device location (Windows/macOS), keep Wi-Fi enabled and allow this site; or choose a neighborhood / click the map.`,
+    found: (label) =>
+      `📍 Position found${label ? ` (${label})` : ''}. Starting point updated.`,
+  },
+  ar: {
+    coarse: (label) =>
+      `📍 موقع تقريبي (${label}): المتصفح يستخدم تحديد موقع عبر الشبكة (IP) وليس موقعك الدقيق. للحصول على موقع دقيق على الحاسوب المحمول: فعّل خدمة الموقع في الجهاز (Windows/macOS)، وأبقِ الواي فاي مفعلاً واسمح لهذا الموقع؛ أو اختر حياً / اضغط على الخريطة.`,
+    found: (label) =>
+      `📍 تم تحديد الموقع${label ? ` (${label})` : ''}. تم تحديث نقطة الانطلاق.`,
+  },
+  darija: {
+    coarse: (label) =>
+      `📍 موضع تقريبي (${label}): المتصفح كيستعمل تحديد الموضع عبر الشبكة (IP) ماشي الموضع الدقيق ديالك. باش تحصل على موضع دقيق فالحاسوب المحمول: شعل خدمة الموضع ف الجهاز (Windows/macOS)، وخلي الويفي شاعل وسمح لهاد الموقع؛ ولا اختار حي / كليكي على الخريطة.`,
+    found: (label) =>
+      `📍 تلقى الموضع${label ? ` (${label})` : ''}. نقطة الانطلاق تبدلت.`,
+  },
+};
+
+export function locationSuccessMessage(accuracy, language = 'fr') {
+  const label = formatAccuracy(accuracy, language);
+  const pack = LOCATION_MESSAGES[language] || LOCATION_MESSAGES.fr;
   if (Number.isFinite(accuracy) && accuracy > COARSE_ACCURACY_M) {
-    return `📍 Position approximative (${label}) : le navigateur utilise une localisation réseau (IP), pas votre position exacte. Pour une position précise sur ordinateur portable : activez la localisation de l’appareil (Windows/macOS), gardez le Wi-Fi activé et autorisez le site ; ou choisissez un quartier / cliquez sur la carte.`;
+    return pack.coarse(label);
   }
-  return `📍 Position trouvée${label ? ` (${label})` : ''}. Point de départ mis à jour.`;
+  return pack.found(label);
 }
 
 /**

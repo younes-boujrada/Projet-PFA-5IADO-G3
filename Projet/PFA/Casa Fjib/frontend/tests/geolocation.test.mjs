@@ -54,8 +54,10 @@ test('LOCATION_ATTEMPTS tries precise first, then coarse', () => {
   assert.equal(LOCATION_ATTEMPTS.length, 2);
   assert.equal(LOCATION_ATTEMPTS[0].enableHighAccuracy, true);
   assert.equal(LOCATION_ATTEMPTS[1].enableHighAccuracy, false);
-  // Laptop Wi-Fi positioning needs time for the OS scan; do not give up too early.
-  assert.ok(LOCATION_ATTEMPTS[0].timeout >= 10000);
+  // Windows lfsvc Wi-Fi positioning can take ~60s on High accuracy; do not give up
+  // early or serve a stale cached coarse fix.
+  assert.ok(LOCATION_ATTEMPTS[0].timeout >= 65000);
+  assert.equal(LOCATION_ATTEMPTS[0].maximumAge, 0);
 });
 
 test('requestPosition resolves on first success with accuracy', async () => {
