@@ -1,6 +1,11 @@
 # Normalise source text to LF in the repository; keep the working tree native.
 * text=auto
 
+# Launchers: Unix scripts must keep LF to run on macOS/Linux; batch files need CRLF.
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
 # Release artifacts are hashed byte-for-byte by src/model/knowledge.py
 # (manifest.json stores SHA-256 over CRLF bytes). Never convert them and
 # never text-diff them.

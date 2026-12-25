@@ -52,16 +52,18 @@ Two independent problems lined up:
 
 ### `frontend/src/geolocation.js` (new, unit-tested)
 
-- Tries **precise first** (`enableHighAccuracy: true`, 6 s), then **coarse** (`enableHighAccuracy: false`, 10 s) on timeout, position-unavailable, invalid coordinates or a missing callback (watchdog). It does **not** retry on `denied` (`code 1`). Any explicit failure or missing callback resolves cleanly to `{ point: null, status, accuracy: null }` — never an unhandled rejection.
+- Tries **precise first** (`enableHighAccuracy: true`, 15 s — enough for the first Wi-Fi scan on a laptop), then **coarse** (`enableHighAccuracy: false`, 10 s) on timeout, position-unavailable, invalid coordinates or a missing callback (watchdog). It does **not** retry on `denied` (`code 1`). Any explicit failure or missing callback resolves cleanly to `{ point: null, status, accuracy: null }` — never an unhandled rejection.
+- `locationSupportIssue({ isSecureContext, hasGeolocation })` detects pages where geolocation cannot work at all: `insecure` (opened over plain `http://<LAN-IP>` instead of HTTPS/`localhost`) or `unsupported` (browser without the API), so the UI can explain those cases instead of blaming device settings.
 - Keeps the reported **accuracy in metres** and rounds coordinates to 6 decimals.
 - `locationSuccessMessage(accuracy)`:
   - precise (≤ 2 km): `📍 Position trouvée (±30 m). Point de départ mis à jour.`
-  - coarse (> 2 km): `📍 Position approximative (±5 km) : le navigateur utilise une localisation réseau (IP), pas votre position exacte. Activez la localisation de l’appareil (Wi-Fi ou GPS requis) pour plus de précision, ou choisissez un quartier / cliquez sur la carte.`
+  - coarse (> 2 km): `📍 Position approximative (±5 km) : le navigateur utilise une localisation réseau (IP), pas votre position exacte. Pour une position précise sur ordinateur portable : activez la localisation de l’appareil (Windows/macOS), gardez le Wi-Fi activé et autorisez le site ; ou choisissez un quartier / cliquez sur la carte.`
 
 ### `frontend/src/App.jsx`
 
 - The **progress notice and the result notice now sit directly under the locate button**, so feedback is where the user is looking (previously the notice was at the top of the form, away from the button).
-- The progress notice stays visible while locating: `📍 Localisation en cours… autorisez l’accès à votre position (cela peut prendre quelques secondes).`
+- The progress notice stays visible while locating: `📍 Localisation en cours… autorisez l’accès à votre position dans le navigateur (et Windows/macOS si demandé).`
+- `insecure` / `unsupported` geolocation requests show dedicated messages (`http://localhost` or HTTPS required; use Chrome/Edge/Firefox/Safari).
 - **Persistent success feedback** (precise or coarse) via `planNotice`, also when the assistant builds an itinerary immediately after locating (`planFromQuestion`).
 - Failure messages now name the likely causes: browser permission denied (site settings) or device location services disabled.
 - `originAccuracy` state follows the origin: set on geolocation, cleared when the user picks a quartier, clicks the map, or when the app falls back to a zone centroid / city centre, and the notice is cleared on those manual origin changes.
@@ -76,7 +78,7 @@ Two independent problems lined up:
 
 ### Tests and CI
 
-- `frontend/tests/geolocation.test.mjs` — 13 Node tests (`npm test` in `frontend/`): formatting/accuracy messages, precise→coarse fallback, timeout/unavailable/invalid coordinate/synchronous-throw/never-callback handling, no retry on denied.
+- `frontend/tests/geolocation.test.mjs` — 15 Node tests (`npm test` in `frontend/`): formatting/accuracy messages, `insecure`/`unsupported` detection, precise→coarse fallback, timeout/unavailable/invalid coordinate/synchronous-throw/never-callback handling, no retry on denied.
 - Both CI workflows run `npm test` before `npm run build` (repo-root workflow runs from the repo root; the workflow inside the app folder is the standalone copy).
 - Backend suite unchanged: `python -m pytest -q` → 63 passed.
 
@@ -87,7 +89,17 @@ On the same machine where the bug was reported (coarse 5 km fix):
 - click → `📍 Localisation…` (button disabled) + progress notice → after ~200 ms–2.5 s the button is re-enabled, the persistent coarse warning appears under it, and the 5 km accuracy circle is drawn and framed on the map;
 - selecting a quartier clears the notice and the circle and moves the origin to the quartier centroid;
 - clicking the map clears the notice and the circle and moves the origin dot;
-- `npm test` → 13/13, `npm run build` → OK.
+- `npm test` → 15/15, `npm run build` → OK.
+
+### Simulated laptop Wi-Fi fix (precise path)
+
+This desktop has no Wi-Fi/GPS radio, so the precise path was verified with a Chrome DevTools Protocol geolocation override (`33.5731, -7.5898`, accuracy `35 m`) on `http://localhost:5173/#planner`:
+
+- `window.isSecureContext` = `true`, `navigator.permissions.query({ name: 'geolocation' })` = `granted`;
+- click → progress notice `📍 Localisation en cours… autorisez l’accès à votre position dans le navigateur (et Windows/macOS si demandé).` → after ~82 ms `📍 Position trouvée (±35 m). Point de départ mis à jour.`, button re-enabled;
+- a small dashed accuracy circle and the origin marker are drawn, with no coarse warning.
+
+A real Wi-Fi fix still has to be checked on the target laptop (keep Wi-Fi on, run `fix-location.bat` once if Windows location is off); `docs/LAPTOP_QUICKSTART.md` covers the one-click launchers and troubleshooting.
 
 ## 4. Windows location settings (enabled on this PC on 2026-12-24)
 
@@ -132,17 +144,22 @@ Precise positioning cannot be unlocked from JavaScript; the browser inherits it 
 
 - Choose a **quartier** in the dropdown or **click on the map** to place the start point — both clear the approximate status and are exact for itinerary purposes.
 - The coarse network fix is still usable for testing (the app explicitly warns that it is approximate and frames the uncertainty circle). Do not read a coarse fix as the user’s street address; the accuracy number tells you the confidence radius.
-- On a phone over LAN HTTP (`http://<PC-IP>:5173`), browsers block geolocation entirely (not a secure context) — see `docs/INSTALL.md` §8. Use `localhost`/HTTPS or pick a quartier.
+- On a phone over LAN HTTP (`http://<PC-IP>:5173`), browsers block geolocation entirely (not a secure context) — the app now reports `Localisation indisponible sur cette adresse…`; see `docs/INSTALL.md` §8 and `docs/LAPTOP_QUICKSTART.md`. Use `localhost`/HTTPS or pick a quartier.
 
-## 6. Files touched by the fix
+## 6. Files touched by the fix and laptop-readiness work
 
 | File | Change |
 |------|--------|
-| `frontend/src/geolocation.js` | New: two-step geolocation request, accuracy formatting, user messages |
-| `frontend/src/App.jsx` | Uses helper; persistent success/coarse notice under the locate button; `originAccuracy`; improved failure wording; notice in assistant-driven plan |
+| `frontend/src/geolocation.js` | Two-step geolocation request, accuracy formatting, user messages, `locationSupportIssue`; 15 s precise timeout for laptop Wi-Fi scans, laptop wording |
+| `frontend/src/App.jsx` | Uses helper; persistent success/coarse notice under the locate button; `originAccuracy`; explicit `insecure`/`unsupported`/denied/unavailable messages; notice in assistant-driven plan |
 | `frontend/src/MapView.jsx` | Accuracy circle, coarse-fit framing, approximate popup |
-| `frontend/tests/geolocation.test.mjs` | New: 13 Node unit tests |
+| `frontend/tests/geolocation.test.mjs` | 15 Node unit tests (fallback, timed-out/unavailable fixes, context detection) |
 | `frontend/package.json` | `npm test` script |
+| `frontend/vite.config.js` | Proxy target follows `PFA_API_URL` (launcher can move the backend port) |
+| `start.bat`, `scripts/launch.ps1` | Windows one-click launcher: checks Python/Node, installs dependencies with hash markers, starts both servers, waits for `/health` + page, opens `http://localhost:5173/#planner`, warns about Windows location/Wi-Fi, stops both on exit |
+| `start.sh`, `scripts/launch.sh` | macOS/Linux one-click launcher (same flow; prints Location Services/GeoClue hints) |
+| `fix-location.bat`, `scripts/enable-windows-location.ps1` | Self-elevating helper enabling Windows location services + desktop-app access and restarting `lfsvc` |
+| `docs/LAPTOP_QUICKSTART.md` | Laptop setup, expected accuracy, troubleshooting, phone/LAN note, verification |
 | `.github/workflows/ci.yml` (repo root, and standalone copy) | Runs `npm test` before build |
 
 ## 7. References
