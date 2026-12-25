@@ -10,6 +10,8 @@ Casa Fjib is a two-part app:
 No GPU and no paid API keys are required: intent extraction falls back to deterministic rules, and
 answers/embeddings use local models (downloaded automatically on first start – see §7).
 
+> **Shortcut (Windows / macOS / Linux):** `start.bat` or `./start.sh` performs the checks, `.venv` creation, dependency installation, `.env` copy, starts both servers and opens <http://localhost:5173/#planner>. On a laptop, run `fix-location.bat` once if Windows location is off. Full laptop + geolocation guide: [`LAPTOP_QUICKSTART.md`](LAPTOP_QUICKSTART.md).
+
 ---
 
 ## 1. What to copy to the other PC
@@ -160,17 +162,14 @@ Then open `http://<PC-IP>:5173` (allow Node.js through the Windows firewall; fin
 The backend stays on `127.0.0.1:8000` because the Vite proxy runs on the PC itself.
 
 **Geolocation caveat:** browsers only allow `navigator.geolocation` on `https://` or `localhost`. Over plain
-`http://<PC-IP>:5173` the browser refuses without asking, and **"Créer un itinéraire"** falls back to the
-zone centroid / Casablanca city centre with the notice "Localisation refusée…" – the itinerary is still
-generated. For real phone geolocation either demo on the PC (`http://localhost:5173`) or put the built
-frontend behind HTTPS (e.g. any reverse proxy / tunnel).
+`http://<PC-IP>:5173` the browser refuses without asking, the app shows `Localisation indisponible sur cette adresse…`, and **"Créer un itinéraire"** falls back to the zone centroid / Casablanca city centre – the itinerary is still generated. For real phone geolocation either demo on the laptop (`http://localhost:5173`) or put the built frontend behind HTTPS (e.g. any reverse proxy / tunnel). For USB port forwarding or a laptop checklist, see [`LAPTOP_QUICKSTART.md`](LAPTOP_QUICKSTART.md).
 
 ## 9. Verify the installation
 
 ```powershell
 python -m pytest -q          # 63 tests, ~10 s
 python eval/run_eval.py      # writes eval/results.csv (120 rows), prints A/B/C/D metrics
-cd frontend; npm test        # 13 frontend unit tests (geolocation helper)
+cd frontend; npm test        # 15 frontend unit tests (geolocation helper)
 ```
 
 ## 10. Troubleshooting
@@ -178,13 +177,13 @@ cd frontend; npm test        # 13 frontend unit tests (geolocation helper)
 | Symptom | Fix |
 |---------|-----|
 | `ModuleNotFoundError: No module named 'backend'` | Start uvicorn from the repo root (`PFA/PFA`), not from `backend/`; for pytest the root is set in `pyproject.toml`. |
-| `[Errno 10048] address already in use` on 8000 | Another server is using the port: run uvicorn on `--port 8001` and update the Vite proxy target. |
+| `[Errno 10048] address already in use` on 8000 | Another server is using the port: run `start.bat -BackendPort 8010` / `BACKEND_PORT=8010 ./start.sh` (the launcher passes the proxy target to Vite), or run uvicorn on another port and set `PFA_API_URL=http://127.0.0.1:<port>` before `npm run dev`. |
 | `pip install` fails building a wheel on Python 3.14 | Use Python 3.12/3.13 in the venv (`py -3.12 -m venv .venv`); everything is tested there. |
 | First request slow / `Batches: 100%` progress bars | Hugging Face model is still downloading/warming; wait for the background warmup or set `PRELOAD_MODELS=0` to skip warming. |
 | `docker compose` complains about `.env` | `cp .env.example .env` first. |
 | Frontend shows "Serveur API indisponible" | Backend not running on port 8000, or it is on another port – adjust `frontend/vite.config.js` proxy. |
-| Geolocation never prompts | Page opened via LAN IP over HTTP (see §8) or permission denied earlier in the browser site settings; on `localhost` it prompts normally. |
-| “Utiliser ma position actuelle” seems to do nothing, or position is approximate (±5 km) | Windows/macOS location services are off (or desktop-app access is denied), so Chrome falls back to a coarse network fix. The app now shows “Position approximative (±X km)” and an uncertainty circle; enable Settings → Privacy & security → Location → *Location services* and *Let desktop apps access your location*, then allow location for the site. If those are already on (e.g. a wired desktop with no Wi-Fi/GPS), the OS only has an IP-based ±5 km fix — pick a quartier or click the map for an exact start point. Full diagnosis and registry check: [`docs/GEOLOCATION_DIAGNOSTIC.md`](GEOLOCATION_DIAGNOSTIC.md). |
+| Geolocation never prompts | Page opened via LAN IP over HTTP (see §8) or permission denied earlier in the browser site settings; on `localhost` it prompts normally. The app now shows an explicit notice for insecure addresses (`http://<LAN-IP>`) and for denied/unsupported browsers. |
+| “Utiliser ma position actuelle” seems to do nothing, or position is approximate (±5 km) | Windows/macOS location services are off (or desktop-app access is denied), or Wi-Fi is disabled / the device has no Wi-Fi/GPS radio, so Chrome falls back to a coarse network fix. The app shows “Position approximative (±X km)” and an uncertainty circle; on Windows run `fix-location.bat` (UAC) or enable Settings → Privacy & security → Location → *Location services* + *Let desktop apps access your location*, keep Wi-Fi on, then allow location for the site. If those are already on (e.g. a wired desktop with no Wi-Fi/GPS), the OS only has an IP-based ±5 km fix — pick a quartier or click the map for an exact start point. Laptop guide: [`LAPTOP_QUICKSTART.md`](LAPTOP_QUICKSTART.md); full diagnosis: [`GEOLOCATION_DIAGNOSTIC.md`](GEOLOCATION_DIAGNOSTIC.md). |
 | Empty/slow assistant answers offline | Expected: BM25 + rules only. Provide `GEMINI_API_KEY` (or start Ollama) for natural-language wording. |
 
 ## 11. Optional developer tasks

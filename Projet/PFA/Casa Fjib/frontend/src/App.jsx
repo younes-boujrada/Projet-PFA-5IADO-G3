@@ -1,7 +1,7 @@
 import Home from './Home';
 import Assistant from './Assistant';
 import { eventDate } from './eventDate';
-import { locationSuccessMessage, requestPosition } from './geolocation';
+import { locationSupportIssue, locationSuccessMessage, requestPosition } from './geolocation';
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import MapView from './MapView';
@@ -129,7 +129,7 @@ export default function App() {
   const [origin, setOrigin] = useState({ lat: 33.5883, lon: -7.6114 });
   // Accuracy (metres) of the last geolocation fix; null when the origin was picked manually.
   const [originAccuracy, setOriginAccuracy] = useState(null);
-  // geolocation: idle -> locating -> granted | denied | unavailable | outside
+  // geolocation: idle -> locating -> granted | denied | unavailable | outside | insecure | unsupported
   const [geoStatus, setGeoStatus] = useState('idle');
   const [planNotice, setPlanNotice] = useState(null);
   const [durationMin, setDurationMin] = useState(180);
@@ -240,11 +240,15 @@ export default function App() {
 
   // Ask the browser for the user's current position (precise, then coarse fallback).
   // Always resolves (never rejects) with { point, status, accuracy }: point is a
-  // Casablanca coordinate, or null when denied/unavailable/outside.
+  // Casablanca coordinate, or null when denied/unavailable/outside/insecure/unsupported.
   const requestLocation = async () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGeoStatus('unavailable');
-      return { point: null, status: 'unavailable', accuracy: null };
+    const supportIssue = locationSupportIssue({
+      isSecureContext: typeof window === 'undefined' ? true : window.isSecureContext !== false,
+      hasGeolocation: typeof navigator !== 'undefined' && Boolean(navigator.geolocation),
+    });
+    if (supportIssue) {
+      setGeoStatus(supportIssue);
+      return { point: null, status: supportIssue, accuracy: null };
     }
     setGeoStatus('locating');
     const result = await requestPosition(navigator.geolocation);
@@ -263,8 +267,10 @@ export default function App() {
   };
 
   const GEO_MESSAGES = {
+    insecure: 'Localisation indisponible sur cette adresse : les navigateurs ne l’autorisent qu’en HTTPS ou sur http://localhost. Ouvrez l’application sur cet ordinateur via http://localhost, ou choisissez un quartier / cliquez sur la carte pour placer votre point de départ.',
+    unsupported: 'Ce navigateur ne propose pas la géolocalisation. Utilisez Chrome, Edge, Firefox ou Safari récent, ou choisissez un quartier / cliquez sur la carte pour placer votre point de départ.',
     denied: 'Localisation refusée par le navigateur. Autorisez la position pour ce site (icône dans la barre d’adresse), ou choisissez un quartier / cliquez sur la carte pour placer votre point de départ.',
-    unavailable: 'Position indisponible : les services de localisation de l’appareil sont peut-être désactivés. Choisissez un quartier ou cliquez sur la carte pour placer votre point de départ.',
+    unavailable: 'Position indisponible : les services de localisation de l’appareil sont peut-être désactivés (sur Windows : Paramètres > Confidentialité et sécurité > Localisation). Choisissez un quartier ou cliquez sur la carte pour placer votre point de départ.',
     outside: 'Vous semblez être hors de Casablanca : itinéraire calculé depuis le centre-ville.',
   };
 
@@ -653,7 +659,7 @@ export default function App() {
             {/* Feedback sits right under the locate button so a click never looks inert. */}
             {geoStatus === 'locating' && (
               <div className="notice-card plan-progress" role="status" aria-live="polite">
-                📍 Localisation en cours… autorisez l’accès à votre position (cela peut prendre quelques secondes).
+                📍 Localisation en cours… autorisez l’accès à votre position dans le navigateur (et Windows/macOS si demandé).
               </div>
             )}
             {planNotice && <div className="notice-card" role="status" aria-live="polite">{planNotice}</div>}

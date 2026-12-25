@@ -4,6 +4,15 @@
 
 ## Quick Start (Local)
 
+### One-click launcher (recommended, incl. laptop geolocation)
+
+- **Windows:** double-click **`start.bat`**. On a laptop, if Windows location is off, double-click **`fix-location.bat`** once first (UAC) — `start.bat` warns you when it detects this.
+- **macOS / Linux:** `chmod +x start.sh scripts/launch.sh && ./start.sh`
+
+The launcher checks Python 3.11+ and Node.js 18+, creates `.venv` and installs dependencies on first run, copies `.env.example` → `.env`, starts the backend (port 8000) and frontend (port 5173, or the next free port), waits for both to answer, and opens **<http://localhost:5173/#planner>**. Logs go to `logs/`; **Ctrl+C** stops both servers. For precise geolocation on a laptop (Wi-Fi positioning, OS permission, expected accuracy, troubleshooting), see **[`docs/LAPTOP_QUICKSTART.md`](docs/LAPTOP_QUICKSTART.md)**.
+
+### Manual start
+
 ```bash
 # 1. Configure environment (optional API keys; deterministic fallbacks work without keys)
 cp .env.example .env
@@ -28,7 +37,7 @@ docker compose up --build
 ## Run on Another PC (from a fresh copy)
 
 Full guide with Windows/macOS/Linux commands, phone/LAN access, offline notes and troubleshooting:
-**[`docs/INSTALL.md`](docs/INSTALL.md)**. Short version:
+**[`docs/INSTALL.md`](docs/INSTALL.md)**. Laptop + geolocation setup: **[`docs/LAPTOP_QUICKSTART.md`](docs/LAPTOP_QUICKSTART.md)**. Short version: (or just run `start.bat` / `./start.sh` on the target PC, which does steps 2–3 automatically)
 
 1. **Copy the project folder as-is** – keep `data/` (29 MB: catalog, vectors, events, processed assistant index). `frontend/node_modules/` (86 MB) can be skipped and reinstalled.
 2. **Backend** – Python 3.11+ (3.12 in Docker, 3.14.7 on Windows tested), no GPU needed:
@@ -48,9 +57,9 @@ Full guide with Windows/macOS/Linux commands, phone/LAN access, offline notes an
    ```
 4. **First start needs internet once** (Hugging Face downloads two embedding models: ~470 MB + ~90 MB; they warm up in the background – `/health` answers immediately). Afterwards it runs offline with lexical/rule fallbacks. No API keys are required: without `GEMINI_API_KEY`/`GROQ_API_KEY` intent extraction uses the deterministic rule fallback and the assistant degrades to BM25 + extractive answers.
 5. **On a phone / another device on the same Wi-Fi:** `npm run dev -- --host 0.0.0.0`, then open `http://<PC-IP>:5173`. Browsers only allow geolocation on `localhost`/HTTPS, so over plain LAN HTTP "Créer un itinéraire" falls back to the zone centre with a notice; the itinerary is still generated.
-6. **Precise location on a laptop/desktop ("📍 Utiliser ma position actuelle"):** needs the OS location service enabled (Windows: Settings → Privacy & security → Location → *Location services* + *Let desktop apps access your location*) in addition to the browser's site permission, **and** a device that can locate itself via Wi-Fi or GPS. Without the OS switch Chrome may return a coarse network fix (±5–50 km) or time out; a wired desktop with neither Wi-Fi nor GPS stays at a ±5 km IP fix even with the switch on. The app shows the accuracy, draws the uncertainty circle and retries a coarse request; diagnosis and evidence: [`docs/GEOLOCATION_DIAGNOSTIC.md`](docs/GEOLOCATION_DIAGNOSTIC.md).
+6. **Precise location on a laptop/desktop ("📍 Utiliser ma position actuelle"):** needs the OS location service enabled (Windows: Settings → Privacy & security → Location → *Location services* + *Let desktop apps access your location*, or `fix-location.bat`) in addition to the browser's site permission, **and** a device that can locate itself via Wi-Fi or GPS. On a laptop with Wi-Fi on, expect `Position trouvée (±20–150 m)` after allowing the browser (+ Windows/macOS if asked). Without OS permission or on a wired desktop with neither Wi-Fi nor GPS, Chrome returns a coarse network fix (±5–50 km) or times out; the app shows the accuracy, draws the uncertainty circle and retries a coarse request. Laptop steps: [`docs/LAPTOP_QUICKSTART.md`](docs/LAPTOP_QUICKSTART.md); diagnosis and evidence: [`docs/GEOLOCATION_DIAGNOSTIC.md`](docs/GEOLOCATION_DIAGNOSTIC.md).
 7. **Docker alternative:** `cp .env.example .env && docker compose up --build` → `http://localhost:5173`.
-8. **Verify:** `python -m pytest -q` (63 tests), `cd frontend && npm test` (13 tests) and `python eval/run_eval.py`.
+8. **Verify:** `python -m pytest -q` (63 tests), `cd frontend && npm test` (15 tests) and `python eval/run_eval.py`.
 
 ## Models Used
 

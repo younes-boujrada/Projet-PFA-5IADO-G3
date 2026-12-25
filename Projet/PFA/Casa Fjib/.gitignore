@@ -11,5 +11,6 @@ data/corrections.jsonl
 demo-out/
 *.webm
 *.log
+logs/
 Thumbs.db
 .DS_Store

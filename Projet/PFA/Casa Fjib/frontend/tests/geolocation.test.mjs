@@ -5,6 +5,7 @@ import {
   LOCATION_ATTEMPTS,
   formatAccuracy,
   locationSuccessMessage,
+  locationSupportIssue,
   requestPosition,
 } from '../src/geolocation.js';
 
@@ -25,12 +26,24 @@ test('precise fix gets a confirmation message', () => {
   assert.doesNotMatch(msg, /approximative/);
 });
 
-test('coarse fix explains the approximation', () => {
+test('coarse fix explains the approximation and laptop steps', () => {
   const msg = locationSuccessMessage(COARSE_ACCURACY_M + 3000);
   assert.match(msg, /Position approximative/);
   assert.match(msg, /±5 km/);
   assert.match(msg, /réseau \(IP\)/);
-  assert.match(msg, /Wi-Fi ou GPS requis/);
+  assert.match(msg, /Windows\/macOS/);
+  assert.match(msg, /Wi-Fi activé/);
+});
+
+test('locationSupportIssue reports insecure contexts first', () => {
+  assert.equal(locationSupportIssue({ isSecureContext: false, hasGeolocation: false }), 'insecure');
+  assert.equal(locationSupportIssue({ isSecureContext: false, hasGeolocation: true }), 'insecure');
+});
+
+test('locationSupportIssue handles missing geolocation and secure browsers', () => {
+  assert.equal(locationSupportIssue({ isSecureContext: true, hasGeolocation: false }), 'unsupported');
+  assert.equal(locationSupportIssue({ isSecureContext: true, hasGeolocation: true }), null);
+  assert.equal(locationSupportIssue(), null);
 });
 
 test('missing accuracy still confirms the position', () => {
@@ -41,6 +54,8 @@ test('LOCATION_ATTEMPTS tries precise first, then coarse', () => {
   assert.equal(LOCATION_ATTEMPTS.length, 2);
   assert.equal(LOCATION_ATTEMPTS[0].enableHighAccuracy, true);
   assert.equal(LOCATION_ATTEMPTS[1].enableHighAccuracy, false);
+  // Laptop Wi-Fi positioning needs time for the OS scan; do not give up too early.
+  assert.ok(LOCATION_ATTEMPTS[0].timeout >= 10000);
 });
 
 test('requestPosition resolves on first success with accuracy', async () => {

@@ -1,10 +1,11 @@
 // Geolocation helpers for the planner "Utiliser ma position actuelle" flow.
 
-// Desktops without GPS / OS location often stall or fail a high-accuracy request but can
-// return a coarse network fix. Try precise first, then accept the coarse one instead of
-// failing outright (see docs/GEOLOCATION_DIAGNOSTIC.md).
+// On a laptop the first precise fix can take several seconds (the OS has to scan
+// nearby Wi-Fi networks), so give the precise attempt enough time to succeed before
+// accepting a coarse network fix. Desktops without GPS / OS location still fall back
+// instead of failing outright (see docs/GEOLOCATION_DIAGNOSTIC.md).
 export const LOCATION_ATTEMPTS = [
-  { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 },
+  { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
   { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
 ];
 
@@ -26,9 +27,19 @@ export function formatAccuracy(meters) {
 export function locationSuccessMessage(accuracy) {
   const label = formatAccuracy(accuracy);
   if (Number.isFinite(accuracy) && accuracy > COARSE_ACCURACY_M) {
-    return `📍 Position approximative (${label}) : le navigateur utilise une localisation réseau (IP), pas votre position exacte. Activez la localisation de l’appareil (Wi-Fi ou GPS requis) pour plus de précision, ou choisissez un quartier / cliquez sur la carte.`;
+    return `📍 Position approximative (${label}) : le navigateur utilise une localisation réseau (IP), pas votre position exacte. Pour une position précise sur ordinateur portable : activez la localisation de l’appareil (Windows/macOS), gardez le Wi-Fi activé et autorisez le site ; ou choisissez un quartier / cliquez sur la carte.`;
   }
   return `📍 Position trouvée${label ? ` (${label})` : ''}. Point de départ mis à jour.`;
+}
+
+/**
+ * Why geolocation cannot be used on this page, or null when it can.
+ * Browsers only expose geolocation on HTTPS or http://localhost.
+ */
+export function locationSupportIssue({ isSecureContext = true, hasGeolocation = true } = {}) {
+  if (!isSecureContext) return 'insecure';
+  if (!hasGeolocation) return 'unsupported';
+  return null;
 }
 
 /**
